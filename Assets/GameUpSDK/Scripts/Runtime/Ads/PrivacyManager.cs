@@ -119,9 +119,12 @@ namespace GameUp.SDK
             yield return null;
 
             ATTrackingStatusBinding.AuthorizationTrackingStatus status = ATTrackingStatusBinding.GetAuthorizationTrackingStatus();
+            GULogger.Log("GameUp", $"PrivacyManager ATT start: status={status}");
             if (status == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
             {
+                GULogger.Log("GameUp", $"PrivacyManager ATT start request ATT");
                 ATTrackingStatusBinding.RequestAuthorizationTracking();
+                
                 const float timeout = 30f;
                 float elapsed = 0f;
                 while (elapsed < timeout)
@@ -130,8 +133,13 @@ namespace GameUp.SDK
                     elapsed += Time.unscaledDeltaTime;
                     status = ATTrackingStatusBinding.GetAuthorizationTrackingStatus();
                     if (status != ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
+                    {
+                        GULogger.Log("GameUp", $"PrivacyManager ATT complete: status={status}, elapsed={elapsed}");
                         break;
+                    }
                 }
+                
+                GULogger.Log("GameUp", $"PrivacyManager ATT timeout request ATT");
             }
 
             // ATT bị từ chối = không có IDFA cho attribution/personalization.
