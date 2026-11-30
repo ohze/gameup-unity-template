@@ -110,13 +110,13 @@ namespace GameUp.SDK
             _onCompleted = null;
         }
 
-#if UNITY_IOS && !UNITY_EDITOR
+#if UNITY_IOS //&& !UNITY_EDITOR
         private IEnumerator RequestAttCoroutine()
         {
             // ATT dialog ổn định hơn khi app đã active và qua được một frame.
             while (!Application.isFocused)
                 yield return null;
-            yield return null;
+            yield return new WaitForSeconds(0.1f);
 
             ATTrackingStatusBinding.AuthorizationTrackingStatus status = ATTrackingStatusBinding.GetAuthorizationTrackingStatus();
             GULogger.Log("GameUp", $"PrivacyManager ATT start: status={status}");
@@ -138,8 +138,12 @@ namespace GameUp.SDK
                         break;
                     }
                 }
-                
-                GULogger.Log("GameUp", $"PrivacyManager ATT timeout request ATT");
+
+                if (status == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
+                {
+                    GULogger.Log("GameUp", $"PrivacyManager ATT Retry: status={status}");
+                    ATTrackingStatusBinding.RequestAuthorizationTracking();
+                }
             }
 
             // ATT bị từ chối = không có IDFA cho attribution/personalization.
