@@ -19,7 +19,33 @@ namespace GameUp.SDK
         
         protected void NotifyAdDisplayed(string where) => OnAdDisplayed?.Invoke(where);
         protected void NotifyAdDisplayFailed(string where, string error) => OnAdDisplayFailed?.Invoke(where, error);
-        protected void NotifyAdClosed(string where) => OnAdClosed?.Invoke(where);
+
+        /// <summary>Không ném: listener lỗi không được chặn phần trả kết quả show (onSuccess/onFail) chạy sau nó.</summary>
+        protected void NotifyAdClosed(string where)
+        {
+            try
+            {
+                OnAdClosed?.Invoke(where);
+            }
+            catch (Exception e)
+            {
+                GULogger.Exception(e, $"GameUp.Ads NotifyAdClosed | {_adType} | where={where}");
+            }
+        }
+
+        /// <summary>Giải phóng ad native mà không ném, để lỗi Destroy không chặn onSuccess/onFail.</summary>
+        protected void ReleaseSafely(Action destroy, string where)
+        {
+            try
+            {
+                destroy();
+            }
+            catch (Exception e)
+            {
+                GULogger.Exception(e, $"GameUp.Ads Release | {_adType} | where={where}");
+            }
+        }
+
         
         private readonly Dictionary<string, bool> _isLoadingByUnitId = new Dictionary<string, bool>();
         private readonly Dictionary<string, EcpmFloor> _floorByUnitId = new Dictionary<string, EcpmFloor>();

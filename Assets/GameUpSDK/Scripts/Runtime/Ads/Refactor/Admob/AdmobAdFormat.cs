@@ -83,7 +83,7 @@ namespace GameUp.SDK
                     {
                         if (released) return;
                         released = true;
-                        ad.Destroy();
+                        ReleaseSafely(ad.Destroy, where);
                     }
 
                     // Chỉ báo "đã hiển thị" khi ad THỰC SỰ lên màn hình. Gọi trước ad.Show() thì
@@ -190,22 +190,14 @@ namespace GameUp.SDK
                     _ads.Remove(unitId);
                     // Callback thưởng của AdMob có thể chạy trên thread native và, qua adapter mediation,
                     // tới SAU OnAdFullScreenContentClosed — gate chốt đúng một kết quả cho cả hai thứ tự.
-                    var gate = new RewardedShowGate(where, onSuccess, onFail);
-
-                    // Xem ghi chú ở AdmobInterstitialAd.Show: ad đã rời _ads nên phải tự Destroy().
-                    bool released = false;
-                    void Release()
-                    {
-                        if (released) return;
-                        released = true;
-                        ad.Destroy();
-                    }
+                    // Ad đã rời _ads nên phải tự Destroy(), nhưng chỉ sau khi gate chốt kết quả chứ không ngay
+                    // lúc close: Destroy() trong lúc còn chờ có thể cắt mất reward tới muộn.
+                    var gate = new RewardedShowGate(where, onSuccess, onFail, () => ReleaseSafely(ad.Destroy, where));
 
                     ad.OnAdFullScreenContentOpened += () => MainThreadDispatcher.Enqueue(() => NotifyAdDisplayed(where));
                     ad.OnAdFullScreenContentClosed += () => MainThreadDispatcher.Enqueue(() =>
                     {
                         NotifyAdClosed(where);
-                        Release();
                         gate.MarkClosed();
                         Load(where);
                     });
@@ -217,7 +209,6 @@ namespace GameUp.SDK
                         MainThreadDispatcher.Enqueue(() =>
                         {
                             NotifyAdDisplayFailed(where, errorMessage);
-                            Release();
                             gate.MarkDisplayFailed();
                             Load(where);
                         });
@@ -317,7 +308,7 @@ namespace GameUp.SDK
                     {
                         if (released) return;
                         released = true;
-                        ad.Destroy();
+                        ReleaseSafely(ad.Destroy, where);
                     }
 
                     ad.OnAdFullScreenContentOpened += () => MainThreadDispatcher.Enqueue(() => NotifyAdDisplayed(where));

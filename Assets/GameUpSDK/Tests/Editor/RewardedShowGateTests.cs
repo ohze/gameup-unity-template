@@ -1,5 +1,8 @@
 using System;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace GameUp.SDK.Tests
 {
@@ -130,5 +133,36 @@ namespace GameUp.SDK.Tests
             Assert.AreEqual(1, _resolvedCount);
             Assert.IsTrue(gate.IsResolved);
         }
+
+        // Regression: lỗi khi giải phóng ad / gỡ handler không được nuốt mất thưởng.
+        [Test]
+        public void ResolvedCallbackThrows_StillReportsSuccess()
+        {
+            var gate = new RewardedShowGate("test", OnSuccess, OnFail, ThrowOnResolved, CaptureSchedule);
+            LogAssert.Expect(LogType.Error, new Regex("release failed"));
+            LogAssert.Expect(LogType.Exception, new Regex("release failed"));
+
+            gate.MarkEarned();
+            gate.MarkClosed();
+
+            Assert.AreEqual(1, _successCount);
+            Assert.AreEqual(0, _failCount);
+        }
+
+        // AdMob Release() nằm trong onResolved: không được Destroy ad khi còn chờ reward muộn.
+        [Test]
+        public void CloseWithoutReward_DoesNotReleaseDuringGrace()
+        {
+            var gate = CreateGate();
+
+            gate.MarkClosed();
+            Assert.AreEqual(0, _resolvedCount);
+
+            gate.MarkEarned();
+            Assert.AreEqual(1, _resolvedCount);
+            Assert.AreEqual(1, _successCount);
+        }
+
+        private static void ThrowOnResolved() => throw new InvalidOperationException("release failed");
     }
 }

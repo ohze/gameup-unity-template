@@ -8,7 +8,8 @@ namespace GameUp.SDK
     /// đúng một lần, bất kể SDK bắn "nhận thưởng" và "đóng ad" theo thứ tự nào.
     ///
     /// LevelPlay ghi rõ OnAdRewarded và OnAdClosed bất đồng bộ, không đảm bảo thứ tự; MAX và adapter
-    /// mediation của AdMob cũng có lúc bắn reward SAU close. Trước đây kết quả được quyết ngay lúc close:
+    /// mediation của AdMob cũng có lúc bắn reward SAU close
+    /// (https://groups.google.com/g/google-admob-ads-sdk/c/ZMgTQfg2YTs — Google không đảm bảo thứ tự). Trước đây kết quả được quyết ngay lúc close:
     /// MAX/LevelPlay gọi onFail và nuốt mất reward tới muộn (người chơi xem hết mà thấy toast lỗi),
     /// AdMob thì gọi onFail rồi sau đó lại gọi onSuccess (vừa báo lỗi vừa cộng thưởng).
     /// Giờ: close mà chưa có reward thì chờ thêm <see cref="LateRewardGraceSeconds"/> rồi mới kết luận.
@@ -18,7 +19,7 @@ namespace GameUp.SDK
     public sealed class RewardedShowGate
     {
         /// <summary>Thời gian (realtime) chờ reward tới muộn sau khi ad đã đóng.</summary>
-        public const float LateRewardGraceSeconds = 2f;
+        public const float LateRewardGraceSeconds = 1.5f;
 
         private const string Tag = "GameUp.Rewarded";
 
@@ -33,7 +34,7 @@ namespace GameUp.SDK
 
         public bool IsResolved { get; private set; }
 
-        /// <param name="onResolved">Chạy ngay sau khi đã chốt kết quả — chỗ để gỡ handler SDK.</param>
+        /// <param name="onResolved">Chạy ngay sau khi đã chốt kết quả — chỗ để gỡ handler / giải phóng ad. Ném lỗi cũng không chặn onSuccess/onFail.</param>
         public RewardedShowGate(string where, Action onSuccess, Action onFail, Action onResolved = null)
             : this(where, onSuccess, onFail, onResolved, TimerHelper.Schedule)
         {
@@ -91,9 +92,21 @@ namespace GameUp.SDK
         private void Resolve(bool success)
         {
             IsResolved = true;
-            _onResolved?.Invoke();
+            NotifyResolved();
             if (success) _onSuccess?.Invoke();
             else _onFail?.Invoke();
+        }
+
+        private void NotifyResolved()
+        {
+            try
+            {
+                _onResolved?.Invoke();
+            }
+            catch (Exception e)
+            {
+                GULogger.Exception(e, $"{Tag} onResolved | where={_where}");
+            }
         }
     }
 }
