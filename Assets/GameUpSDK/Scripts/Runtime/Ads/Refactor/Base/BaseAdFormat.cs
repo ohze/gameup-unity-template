@@ -182,14 +182,16 @@ namespace GameUp.SDK
             GULogger.Log(msg);
         }
         
+        /// <param name="debugAdSource">Ad source thật, chỉ để hiển thị debug (xem <see cref="AdImpressionData.DebugAdSource"/>).</param>
         /// <param name="adNetwork">Mạng thực sự phục vụ ad nếu SDK mediation cho biết (vd MAX AdInfo.NetworkName); null = tên mediation.</param>
         protected void TrackRevenue(string adUnitId, string placement, string adFormat, double revenue,
-            string currency = null, string adNetwork = null)
+            string currency = null, string adNetwork = null, string debugAdSource = null)
         {
             var data = new AdImpressionData
             {
                 AdNetwork = string.IsNullOrEmpty(adNetwork) ? _networkName : adNetwork,
                 Mediation = ToMediation(_networkName),
+                DebugAdSource = debugAdSource,
                 AdUnit = adUnitId,
                 InstanceName = placement,
                 AdFormat = adFormat,

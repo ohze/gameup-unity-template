@@ -12,6 +12,10 @@ namespace GameUp.SDK
 
         /// <summary>Mediation đã phục vụ impression — quyết định source ad revenue gửi MMP (Adjust / AppsFlyer). None = không rõ.</summary>
         public MediationProvider Mediation { get; set; }
+
+        /// <summary>Chỉ để debug: ad source thật trong AdMob mediation (vd "Liftoff Monetize"). Null khi
+        /// <see cref="AdsEvent.CaptureAdSource"/> tắt hoặc SDK không cho biết. KHÔNG gửi lên analytics / MMP.</summary>
+        public string DebugAdSource { get; set; }
         public string AdUnit { get; set; }
         public string InstanceName { get; set; }
         public string AdFormat { get; set; }
@@ -36,6 +40,9 @@ namespace GameUp.SDK
         public static event Action<AdImpressionData> OnImpressionDataReady;
         public static event Action<string, string> OnBannerSwap;
         
+        /// <summary>Bật để AdMob đọc thêm <see cref="AdImpressionData.DebugAdSource"/>. Mặc định tắt: build thật không gọi thêm API native.</summary>
+        public static bool CaptureAdSource { get; set; }
+
         internal static void RaiseImpressionDataReady(AdImpressionData data) => OnImpressionDataReady?.Invoke(data);
         internal static void RaiseBannerSwap(string lastWhere, string currentWhere) => OnBannerSwap?.Invoke(lastWhere, currentWhere);
         // Interstitial Events

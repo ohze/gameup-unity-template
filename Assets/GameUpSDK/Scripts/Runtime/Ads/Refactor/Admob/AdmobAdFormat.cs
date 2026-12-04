@@ -55,7 +55,8 @@ namespace GameUp.SDK
                         if (adValue == null) return;
                         double revenue = adValue.Value / 1_000_000d;
                         string currency = adValue.CurrencyCode;
-                        MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, $"Interstitial_{floor}", revenue, currency));
+                        string adSource = AdmobAdSource.Read(ad.GetResponseInfo);
+                        MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, $"Interstitial_{floor}", revenue, currency, debugAdSource: adSource));
                     };
                     _ads[unitId] = ad;
                     HandleLoadSuccess(unitId, where);
@@ -168,7 +169,8 @@ namespace GameUp.SDK
                         if (adValue == null) return;
                         double revenue = adValue.Value / 1_000_000d;
                         string currency = adValue.CurrencyCode;
-                        MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, $"Rewarded_{floor}", revenue, currency));
+                        string adSource = AdmobAdSource.Read(ad.GetResponseInfo);
+                        MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, $"Rewarded_{floor}", revenue, currency, debugAdSource: adSource));
                     };
                     _ads[unitId] = ad;
                     HandleLoadSuccess(unitId, where);
@@ -278,7 +280,8 @@ namespace GameUp.SDK
                         if (adValue == null) return;
                         double revenue = adValue.Value / 1_000_000d;
                         string currency = adValue.CurrencyCode;
-                        MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, $"AppOpen_{floor}", revenue, currency));
+                        string adSource = AdmobAdSource.Read(ad.GetResponseInfo);
+                        MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, $"AppOpen_{floor}", revenue, currency, debugAdSource: adSource));
                     };
                     _ads[unitId] = ad;
                     _expireTimes[unitId] = DateTime.UtcNow.AddHours(4);
@@ -425,7 +428,8 @@ namespace GameUp.SDK
                     if (adValue == null) return;
                     double revenue = adValue.Value / 1_000_000d;
                     string currency = adValue.CurrencyCode;
-                    MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, "Banner", revenue, currency));
+                    string adSource = AdmobAdSource.Read(banner.GetResponseInfo);
+                    MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, "Banner", revenue, currency, debugAdSource: adSource));
                 };
 
                 var request = new AdRequest();

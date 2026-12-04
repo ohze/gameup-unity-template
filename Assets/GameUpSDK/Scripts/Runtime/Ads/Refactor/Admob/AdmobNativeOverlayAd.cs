@@ -135,15 +135,20 @@ namespace GameUp.SDK
                         {
                             if (IsLive(id, entry)) OnAdImpressionRecorded?.Invoke(entry.Where);
                         });
-                        ad.OnAdPaid += value => MainThreadDispatcher.Enqueue(() =>
+                        ad.OnAdPaid += value =>
                         {
-                            if (!IsLive(id, entry) || value == null) return;
-                            AdsEvent.RaiseImpressionDataReady(new AdImpressionData
+                            string adSource = AdmobAdSource.Read(ad.GetResponseInfo);
+                            MainThreadDispatcher.Enqueue(() =>
                             {
-                                AdNetwork = "Admob", Mediation = MediationProvider.Admob, AdUnit = id, InstanceName = entry.Where,
-                                AdFormat = "native_overlay", Revenue = value.Value / 1000000d
+                                if (!IsLive(id, entry) || value == null) return;
+                                AdsEvent.RaiseImpressionDataReady(new AdImpressionData
+                                {
+                                    AdNetwork = "Admob", Mediation = MediationProvider.Admob, DebugAdSource = adSource,
+                                    AdUnit = id, InstanceName = entry.Where,
+                                    AdFormat = "native_overlay", Revenue = value.Value / 1000000d
+                                });
                             });
-                        });
+                        };
                         ad.OnAdFullScreenContentOpened += () => MainThreadDispatcher.Enqueue(() =>
                         {
                             if (!IsLive(id, entry) || entry.FullScreen) return;

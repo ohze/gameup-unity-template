@@ -1,6 +1,6 @@
 # GameUp SDK — API index (tự sinh)
 
-> **Không sửa tay.** Sinh bởi `GameUp → Project → Sync GameUp source for AI` từ assembly thật của `com.ohze.gameup.sdk` `2.1.3`; lần sync sau sẽ ghi đè.
+> **Không sửa tay.** Sinh bởi `GameUp → Project → Sync GameUp source for AI` từ assembly thật của `com.ohze.gameup.sdk` `2.1.4`; lần sync sau sẽ ghi đè.
 
 - Source đọc được: `Assets/GameUpSDK/` — cột **File** bên dưới là đường dẫn tương đối so với thư mục này.
 - Đường dẫn trong Unity (dùng cho asmdef/AssetDatabase): `Assets/GameUpSDK/`.
@@ -120,6 +120,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 - `public string AdNetwork { get; set; }`
 - `public MediationProvider Mediation { get; set; }`
+- `public string DebugAdSource { get; set; }`
 - `public string AdUnit { get; set; }`
 - `public string InstanceName { get; set; }`
 - `public string AdFormat { get; set; }`
@@ -162,12 +163,15 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string AdTypeRewardedVideo`
 - `public const string AdTypeAppOpen`
 - `public const string AdTypeNativeAd`
+- `public static bool CaptureAdSource { get; set; }`
 - `public static event Action<AdImpressionData> OnImpressionDataReady`
 - `public static event Action<string, string> OnBannerSwap`
 
 ### `public class AdsExample : MonoBehaviour`
 
 `GameUp.SDK` · [Scripts/Runtime/Ads/AdsExample.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/AdsExample.cs)
+
+> Bảng test quảng cáo: thu gọn/mở rộng được, hiện trạng thái từng mediation và mạng đã phục vụ impression.
 
 ### `public class Example : MonoBehaviour`
 
@@ -575,6 +579,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `protected void NotifyAdDisplayed(string where)`
 - `protected void NotifyAdDisplayFailed(string where, string error)`
 - `protected void NotifyAdClosed(string where)`
+- `protected void ReleaseSafely(Action destroy, string where)`
 - `public virtual void Load(string where = null)`
 - `public void LoadByFloor(string where, EcpmFloor floor)`
 - `public void LoadAll()`
@@ -583,7 +588,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `protected void HandleLoadFailed(string unitId, string where, EcpmFloor floor, string error)`
 - `protected void HandleLoadSuccess(string unitId, string where)`
 - `protected void LogTrace(string phase, string unitId, string where, string extra = null)`
-- `protected void TrackRevenue(string adUnitId, string placement, string adFormat, double revenue, string currency = null, string adNetwork = null)`
+- `protected void TrackRevenue(string adUnitId, string placement, string adFormat, double revenue, string currency = null, string adNetwork = null, string debugAdSource = null)`
 - `protected string WhereByKey(string key)`
 - `protected EcpmFloor FloorOf(string unitId)`
 
@@ -737,7 +742,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 `GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Base/RewardedShowGate.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Base/RewardedShowGate.cs)
 
-> Chốt kết quả của MỘT lần show rewarded: gọi đúng một trong onSuccess / onFail, đúng một lần, bất kể SDK bắn "nhận thưởng" và "đóng ad" theo thứ tự nào. LevelPlay ghi rõ OnAdRewarded và OnAdClosed bất đồng bộ, không đảm bảo thứ tự; MAX và adapter mediation của AdMob cũng có lúc bắn reward SAU close. Trước đây kết quả được quyết ngay lúc close: MAX/LevelPlay gọi onFail và nuốt mất reward tới muộn (người chơi xem hết mà thấy toast lỗi), AdMob thì gọi onFail rồi sau đó lại gọi onSuccess (vừa báo lỗi vừa cộng thưởng). Giờ: close mà chưa có reward thì chờ thêm `LateRewardGraceSeconds` rồi mới kết luận. Mọi method phải được gọi trên main thread (đi qua `MainThreadDispatcher`).
+> Chốt kết quả của MỘT lần show rewarded: gọi đúng một trong onSuccess / onFail, đúng một lần, bất kể SDK bắn "nhận thưởng" và "đóng ad" theo thứ tự nào. LevelPlay ghi rõ OnAdRewarded và OnAdClosed bất đồng bộ, không đảm bảo thứ tự; MAX và adapter mediation của AdMob cũng có lúc bắn reward SAU close (https://groups.google.com/g/google-admob-ads-sdk/c/ZMgTQfg2YTs — Google không đảm bảo thứ tự). Trước đây kết quả được quyết ngay lúc close: MAX/LevelPlay gọi onFail và nuốt mất reward tới muộn (người chơi xem hết mà thấy toast lỗi), AdMob thì gọi onFail rồi sau đó lại gọi onSuccess (vừa báo lỗi vừa cộng thưởng). Giờ: close mà chưa có reward thì chờ thêm `LateRewardGraceSeconds` rồi mới kết luận. Mọi method phải được gọi trên main thread (đi qua `MainThreadDispatcher`).
 
 - `public const float LateRewardGraceSeconds`
 - `public bool IsResolved { get; }`
