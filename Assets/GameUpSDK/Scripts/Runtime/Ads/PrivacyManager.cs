@@ -110,18 +110,21 @@ namespace GameUp.SDK
             _onCompleted = null;
         }
 
-#if UNITY_IOS && !UNITY_EDITOR
+#if UNITY_IOS //&& !UNITY_EDITOR
         private IEnumerator RequestAttCoroutine()
         {
             // ATT dialog ổn định hơn khi app đã active và qua được một frame.
             while (!Application.isFocused)
                 yield return null;
-            yield return null;
+            yield return new WaitForSeconds(0.1f);
 
             ATTrackingStatusBinding.AuthorizationTrackingStatus status = ATTrackingStatusBinding.GetAuthorizationTrackingStatus();
+            GULogger.Log("GameUp", $"PrivacyManager ATT start: status={status}");
             if (status == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
             {
+                GULogger.Log("GameUp", $"PrivacyManager ATT start request ATT");
                 ATTrackingStatusBinding.RequestAuthorizationTracking();
+                
                 const float timeout = 30f;
                 float elapsed = 0f;
                 while (elapsed < timeout)
@@ -130,7 +133,16 @@ namespace GameUp.SDK
                     elapsed += Time.unscaledDeltaTime;
                     status = ATTrackingStatusBinding.GetAuthorizationTrackingStatus();
                     if (status != ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
+                    {
+                        GULogger.Log("GameUp", $"PrivacyManager ATT complete: status={status}, elapsed={elapsed}");
                         break;
+                    }
+                }
+
+                if (status == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
+                {
+                    GULogger.Log("GameUp", $"PrivacyManager ATT Retry: status={status}");
+                    ATTrackingStatusBinding.RequestAuthorizationTracking();
                 }
             }
 
