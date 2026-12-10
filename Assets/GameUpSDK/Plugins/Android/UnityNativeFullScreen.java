@@ -18,7 +18,8 @@ import com.google.android.gms.ads.nativead.MediaView;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdView;
 
-import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class UnityNativeFullScreen {
 
@@ -27,22 +28,29 @@ public class UnityNativeFullScreen {
         void onAdPaid(double value); void onLog(String message);
     }
 
+    // Map được đọc/ghi từ cả thread Unity (loadAd/isAdLoaded) lẫn UI thread (callback AdLoader, showAd)
+    // nên phải là ConcurrentHashMap. Lưu ý: ConcurrentHashMap ném NPE khi key null → luôn kiểm tra key.
+    private static final Map<String, NativeAd> loadedAdsMap = new ConcurrentHashMap<>();
+    private static final Map<String, Boolean> loadingStatesMap = new ConcurrentHashMap<>();
+    private static final Map<String, INativeAdCallback> callbacksMap = new ConcurrentHashMap<>();
+
+    // Ba field dưới chỉ được đụng tới trên UI thread (showAd/hideAd/renderFullScreenAd).
     private static View mainContainer;
-    private static HashMap<String, NativeAd> loadedAdsMap = new HashMap<>();
-    private static HashMap<String, Boolean> loadingStatesMap = new HashMap<>();
-    private static HashMap<String, INativeAdCallback> callbacksMap = new HashMap<>();
     private static NativeAd currentShowingAd = null;
     private static String currentShowingUnitId = null;
-    private static int ctaClickRate = 100;
+    private static volatile int ctaClickRate = 100;
 
     private static void sendLog(String unitId, String msg) {
-        INativeAdCallback cb = callbacksMap.get(unitId != null ? unitId : currentShowingUnitId);
+        String key = unitId != null ? unitId : currentShowingUnitId;
+        if (key == null) return;
+        INativeAdCallback cb = callbacksMap.get(key);
         if (cb != null) cb.onLog(msg);
     }
 
     public static void setCtaClickRate(int rate) { ctaClickRate = Math.max(0, Math.min(100, rate)); }
 
     public static void loadAd(final Activity activity, final String adUnitId, final INativeAdCallback callback) {
+        if (activity == null || adUnitId == null || callback == null) return;
         callbacksMap.put(adUnitId, callback);
         if (loadedAdsMap.containsKey(adUnitId) || Boolean.TRUE.equals(loadingStatesMap.get(adUnitId))) return;
 
@@ -99,23 +107,55 @@ public class UnityNativeFullScreen {
         });
     }
 
-    public static boolean isAdLoaded(String adUnitId) { return loadedAdsMap.containsKey(adUnitId); }
+    public static boolean isAdLoaded(String adUnitId) { return adUnitId != null && loadedAdsMap.containsKey(adUnitId); }
 
     public static void showAd(final Activity activity, final String adUnitId) {
-        if (!loadedAdsMap.containsKey(adUnitId)) return; 
-        
+        if (activity == null || adUnitId == null) return;
+
+        // Kiểm tra + lấy ad phải nằm CÙNG trên UI thread. Trước đây containsKey chạy ở thread Unity còn
+        // remove chạy ở UI thread → gọi showAd 2 lần liền thì lần 2 remove ra null và NPE tại getHeadline().
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                currentShowingAd = loadedAdsMap.remove(adUnitId);
+                if (mainContainer != null) {
+                    // Đang hiện một ad khác: bỏ qua, KHÔNG gọi onAdClosed (ad đang hiện vẫn sẽ tự close).
+                    sendLog(adUnitId, "showAd skipped: another full-screen native ad is showing");
+                    return;
+                }
+
                 currentShowingUnitId = adUnitId;
-                renderFullScreenAd(activity, currentShowingAd);
+
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    sendLog(adUnitId, "showAd skipped: activity finishing/destroyed");
+                    hideAd(activity);
+                    return;
+                }
+
+                NativeAd ad = loadedAdsMap.remove(adUnitId);
+                if (ad == null) {
+                    sendLog(adUnitId, "showAd skipped: ad not loaded (null)");
+                    hideAd(activity);
+                    return;
+                }
+
+                currentShowingAd = ad;
+                try {
+                    if (!renderFullScreenAd(activity, ad)) {
+                        sendLog(adUnitId, "showAd failed: missing layout/view resources");
+                        hideAd(activity);
+                    }
+                } catch (Exception e) {
+                    sendLog(adUnitId, "showAd failed: " + e);
+                    hideAd(activity);
+                }
             }
         });
     }
 
-    private static void renderFullScreenAd(final Activity activity, final NativeAd nativeAd) {
+    /** @return false nếu thiếu resource layout/view bắt buộc; ad chưa được gắn vào màn hình. */
+    private static boolean renderFullScreenAd(final Activity activity, final NativeAd nativeAd) {
         int layoutId = activity.getResources().getIdentifier("gameup_native_fullscreen", "layout", activity.getPackageName());
+        if (layoutId == 0) return false;
         mainContainer = LayoutInflater.from(activity).inflate(layoutId, null);
 
         int safeLeft = 0, safeRight = 0, safeTop = 0, safeBottom = 0;
@@ -142,6 +182,8 @@ public class UnityNativeFullScreen {
         ImageView iconView = mainContainer.findViewById(activity.getResources().getIdentifier("ad_app_icon", "id", activity.getPackageName()));
         com.google.android.gms.ads.nativead.AdChoicesView adChoicesView = mainContainer.findViewById(activity.getResources().getIdentifier("ad_choices", "id", activity.getPackageName()));
 
+        if (adView == null || headlineView == null || bodyView == null || ctaView == null || iconView == null) return false;
+
         adView.setMediaView(mediaView);
         adView.setHeadlineView(headlineView);
         adView.setBodyView(bodyView);
@@ -149,7 +191,8 @@ public class UnityNativeFullScreen {
         adView.setIconView(iconView);
         adView.setAdChoicesView(adChoicesView);
 
-        headlineView.setText(nativeAd.getHeadline());
+        String headline = nativeAd.getHeadline();
+        headlineView.setText(headline != null ? headline : "");
         if (nativeAd.getBody() != null) { bodyView.setVisibility(View.VISIBLE); bodyView.setText(nativeAd.getBody()); } else bodyView.setVisibility(View.GONE);
         if (nativeAd.getCallToAction() != null) { ctaView.setVisibility(View.VISIBLE); ctaView.setText(nativeAd.getCallToAction()); } else ctaView.setVisibility(View.INVISIBLE);
         if (nativeAd.getIcon() != null) { iconView.setVisibility(View.VISIBLE); iconView.setImageDrawable(nativeAd.getIcon().getDrawable()); } else iconView.setVisibility(View.GONE);
@@ -254,16 +297,20 @@ public class UnityNativeFullScreen {
 
         FrameLayout.LayoutParams rootParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         activity.addContentView(mainContainer, rootParams);
+        return true;
     }
 
     public static void hideAd(final Activity activity) {
+        if (activity == null) return;
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                // Luôn reset mainContainer, kể cả khi render lỗi giữa chừng (chưa addContentView → parent null);
+                // nếu không, cờ "đang hiện" kẹt vĩnh viễn và mọi lần showAd sau bị bỏ qua.
                 if (mainContainer != null && mainContainer.getParent() != null) {
                     ((ViewGroup) mainContainer.getParent()).removeView(mainContainer);
-                    mainContainer = null;
                 }
+                mainContainer = null;
                 if (currentShowingAd != null) {
                     currentShowingAd.destroy();
                     currentShowingAd = null; 

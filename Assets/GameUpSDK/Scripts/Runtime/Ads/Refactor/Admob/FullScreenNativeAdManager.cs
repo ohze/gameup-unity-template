@@ -11,6 +11,11 @@ namespace GameUp.SDK
 #if UNITY_ANDROID && !UNITY_EDITOR
         private AndroidJavaClass bridgeClass;
         private AndroidJavaObject currentActivity;
+
+        // Chặn show chồng: gọi show 2 lần liền từng làm Java remove ra ad null → NPE (Crashlytics
+        // UnityNativeFullScreen.java renderFullScreenAd). Java luôn bắn onAdClosed sau mỗi lần showAd
+        // (kể cả khi bỏ qua vì ad null / activity destroyed) nên cờ này luôn được reset.
+        private bool _isShowing;
 #endif
         private bool _initialized;
 
@@ -128,8 +133,18 @@ namespace GameUp.SDK
 
         public void ShowFullScreenAd(string adUnit, string where)
         {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (_isShowing)
+            {
+                GULogger.Warning("GameUp-FullScreenNative", $"ShowFullScreenAd bỏ qua ({where}): đang có native full-screen hiển thị.");
+                return;
+            }
+#endif
             if (IsAdReady(adUnit))
             {
+#if UNITY_ANDROID && !UNITY_EDITOR
+                _isShowing = true;
+#endif
                 _currentShowingUnitId = adUnit;
                 _currentShowingWhere = where;
                 HandleAdDisplayed(adUnit, where);
@@ -155,7 +170,13 @@ namespace GameUp.SDK
         internal void HandleAdLoaded(string unitId) => MainThreadDispatcher.Enqueue(() => OnAdLoadedEvent?.Invoke(unitId));
         internal void HandleAdFailedToLoad(string unitId, string error) => MainThreadDispatcher.Enqueue(() => OnAdLoadFailedEvent?.Invoke(unitId, error));
         internal void HandleAdDisplayed(string unitId, string where) => MainThreadDispatcher.Enqueue(() => OnAdDisplayedEvent?.Invoke(unitId, where));
-        internal void HandleAdClosed(string unitId) => MainThreadDispatcher.Enqueue(() => OnAdClosedEvent?.Invoke(unitId, _currentShowingWhere));
+        internal void HandleAdClosed(string unitId) => MainThreadDispatcher.Enqueue(() =>
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            _isShowing = false;
+#endif
+            OnAdClosedEvent?.Invoke(unitId, _currentShowingWhere);
+        });
         internal void HandleAdPaid(string unitId, double value) => MainThreadDispatcher.Enqueue(() => OnAdPaidEvent?.Invoke(unitId, _currentShowingWhere, value));
 
         internal void HandleAdLog(string unitId, string message) => MainThreadDispatcher.Enqueue(() => {
