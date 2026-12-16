@@ -8,6 +8,7 @@ using GameUp.Core;
 using UnityEngine.Serialization;
 #if FIREBASE_DEPENDENCIES_INSTALLED
 using Firebase;
+using Firebase.Analytics;
 using Firebase.Extensions;
 using Firebase.RemoteConfig;
 #endif
@@ -354,9 +355,19 @@ namespace GameUp.SDK
             {
                 try
                 {
+                    object remoteValue = null;
                     foreach (var target in GetRemoteConfigTargets())
                     {
-                        BindingFields(k, target);
+                        var value = BindRemoteField(k, target);
+                        remoteValue ??= value;
+                    }
+
+                    // A key can be shared by the component and remoteConfigExtraData.
+                    if (remoteValue != null)
+                    {
+                        var value = Convert.ToString(remoteValue, CultureInfo.InvariantCulture);
+                        FirebaseAnalytics.SetUserProperty(k, value);
+                        FirebaseAnalytics.LogEvent(k, "value", value);
                     }
                 }
                 catch (Exception ex)
@@ -366,12 +377,14 @@ namespace GameUp.SDK
             }
         }
 
-        protected void BindingFields(string key, object o)
+        protected void BindingFields(string key, object o) => BindRemoteField(key, o);
+
+        private object BindRemoteField(string key, object o)
         {
-            if (o == null) return;
+            if (o == null) return null;
 
             var field = o.GetType().GetField(key, BindingFlags.Public | BindingFlags.Instance);
-            if (field == null) return;
+            if (field == null) return null;
 
             var configValue = _remoteConfig.GetValue(key);
             object assignedValue;
@@ -398,11 +411,12 @@ namespace GameUp.SDK
                     break;
                 default:
                     GULogger.Warning("GameUp", $"RemoteConfig key '{key}' unsupported type: {field.FieldType}");
-                    return;
+                    return null;
             }
 
             field.SetValue(o, assignedValue);
             GULogger.Log("GameUp", $"RemoteConfig UpdateKeys {key}: {assignedValue} (source={configValue.Source})");
+            return configValue.Source == ValueSource.RemoteValue ? assignedValue : null;
         }
 
         /// <summary>Fetch vÃ  activate config (gá»i láº¡i khi cáº§n refresh).</summary>
