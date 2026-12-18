@@ -24,7 +24,12 @@ namespace GameUp.Core.Editor
         {
             var type = target.GetType();
             var sig = string.Join(",", method.GetParameters().Select(p => p.ParameterType.FullName ?? p.ParameterType.Name));
-            return $"{target.GetInstanceID()}_{type.FullName}.{method.Name}({sig})";
+#if UNITY_6000_3_OR_NEWER
+            var targetId = target.GetEntityId();
+#else
+            var targetId = target.GetInstanceID();
+#endif
+            return $"{targetId}_{type.FullName}.{method.Name}({sig})";
         }
 
         internal static List<(MethodInfo Method, ButtonAttribute Attr)> GetButtonMethods(Type type)
