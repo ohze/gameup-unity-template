@@ -42,6 +42,9 @@ namespace GameUp.SDK.Editor
 # 2. Rules cho Native Collapsible Banner
 -keep class com.gameup.ads.NativeBannerManager { *; }
 -keep interface com.gameup.ads.NativeBannerManager$AdCallback { *; }
+
+# 3. Rules cho UMP consent bridge (PrivacyManager gọi theo tên qua AndroidJavaClass)
+-keep class com.gameup.ads.GameUpConsent { public static *; }
 ";
                     // Chèn thêm luật vào cuối file
                     File.AppendAllText(proguardFilePath, "\n" + proGuardRules);

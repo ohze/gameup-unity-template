@@ -35,10 +35,9 @@ public class NativeBannerManager {
     private static int ctaClickRate = 100;
     private AdCallback activeCallback;
 
-    private void sendLog(String msg) {
-        if (activeCallback != null) {
-            activeCallback.onLog(msg);
-        }
+    private void sendLog(final String msg) {
+        final AdCallback cb = activeCallback;
+        if (cb != null) UnityCallbackExecutor.post(() -> cb.onLog(msg));
     }
 
     public static void setCtaClickRate(int rate) {
@@ -79,13 +78,14 @@ public class NativeBannerManager {
                                 nativeAd.setOnPaidEventListener(new com.google.android.gms.ads.OnPaidEventListener() {
                                     @Override
                                     public void onPaidEvent(com.google.android.gms.ads.AdValue adValue) {
-                                        AdCallback cb = activeCallback != null ? activeCallback : callback;
-                                        if (cb != null) cb.onPaid(adValue.getValueMicros() * 0.000001);
+                                        final AdCallback cb = activeCallback != null ? activeCallback : callback;
+                                        final double value = adValue.getValueMicros() * 0.000001;
+                                        if (cb != null) UnityCallbackExecutor.post(() -> cb.onPaid(value));
                                     }
                                 });
                                 currentState = AdState.LOADED;
                                 sendLog("=> Banner LOADED successfully!");
-                                if (callback != null) callback.onLoaded();
+                                if (callback != null) UnityCallbackExecutor.post(callback::onLoaded);
                             }
                         })
                         .withAdListener(new AdListener() {
@@ -93,7 +93,8 @@ public class NativeBannerManager {
                             public void onAdFailedToLoad(LoadAdError adError) {
                                 currentState = AdState.IDLE;
                                 sendLog("=> Banner LOAD FAILED: " + adError.getMessage());
-                                if (callback != null) callback.onFailed(adError.getMessage());
+                                final String error = adError.getMessage();
+                                if (callback != null) UnityCallbackExecutor.post(() -> callback.onFailed(error));
                             }
                             @Override
                             public void onAdClicked() {
@@ -104,8 +105,10 @@ public class NativeBannerManager {
                                         public void run() {
                                             hideAd(activity);
                                             if (callback != null) {
-                                                callback.onClicked();
-                                                callback.onClosed();
+                                                UnityCallbackExecutor.post(() -> {
+                                                    callback.onClicked();
+                                                    callback.onClosed();
+                                                });
                                             }
                                         }
                                     }, 1500);
@@ -271,7 +274,7 @@ public class NativeBannerManager {
                 @Override
                 public void onClick(View v) {
                     hideAd(activity);
-                    if (callback != null) callback.onClosed();
+                    if (callback != null) UnityCallbackExecutor.post(callback::onClosed);
                 }
             };
 
@@ -289,7 +292,7 @@ public class NativeBannerManager {
         rootView.addView(currentAdLayout, params);
 
         currentState = AdState.SHOWING;
-        if (callback != null) callback.onDisplayed();
+        if (callback != null) UnityCallbackExecutor.post(callback::onDisplayed);
     }
 
     public void hideAd(final Activity activity) {

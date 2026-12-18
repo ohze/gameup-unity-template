@@ -180,7 +180,7 @@ namespace GameUp.SDK
         internal void HandleAdPaid(string unitId, double value) => MainThreadDispatcher.Enqueue(() => OnAdPaidEvent?.Invoke(unitId, _currentShowingWhere, value));
 
         internal void HandleAdLog(string unitId, string message) => MainThreadDispatcher.Enqueue(() => {
-            Debug.Log($"<color=#00FF00>[GameUp-FullScreenNative ({unitId})]</color> {message}");
+            GULogger.Verbose("FullScreenNative", $"({unitId}) {message}");
             OnAdLogEvent?.Invoke(unitId, message);
         });
     }

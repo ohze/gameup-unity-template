@@ -1,10 +1,16 @@
+// Android device: UMP chạy qua bridge Java GameUpConsent (không AndroidJavaProxy → không ANR nativeProxyInvoke).
+// iOS / Editor: giữ plugin UMP C# của GMA (iOS callback qua P/Invoke, không có vấn đề attach thread Java).
+#if ADMOB_DEPENDENCIES_INSTALLED && UNITY_ANDROID && !UNITY_EDITOR
+#define GAMEUP_UMP_JAVA
+#elif ADMOB_DEPENDENCIES_INSTALLED && (UNITY_ANDROID || UNITY_IOS)
+#define GAMEUP_UMP_PLUGIN
+#endif
 using System;
 using System.Collections;
-using System.Collections.Generic;
-using GameUp.SDK;
 using UnityEngine;
 using GameUp.Core;
-#if ADMOB_DEPENDENCIES_INSTALLED && (UNITY_ANDROID || UNITY_IOS)
+#if GAMEUP_UMP_PLUGIN
+using System.Collections.Generic;
 using GoogleMobileAds.Ump.Api;
 #endif
 #if UNITY_IOS
@@ -53,6 +59,18 @@ namespace GameUp.SDK
         private bool _attAuthorized = true; // Android/Editor không có ATT → coi như cho phép
         private Action<PrivacyResult> _onCompleted;
 
+#if GAMEUP_UMP_JAVA
+        private const string JavaBridgeClass = "com.gameup.ads.GameUpConsent";
+
+        /// <summary>Tên cố định để UnitySendMessage tìm đúng object (GameObject.Find theo tên).</summary>
+        private const string ReceiverName = "GameUpPrivacyManager";
+
+        private AndroidJavaClass _bridge;
+        private AndroidJavaObject _activity;
+        private bool _umpDone;
+        private Action<string> _privacyOptionsOnError;
+#endif
+
         public bool IsCompleted => _completed;
 
         /// <summary>Xem <see cref="PrivacyResult.CanRequestAds"/>.</summary>
@@ -70,6 +88,9 @@ namespace GameUp.SDK
         {
             base.Awake();
             DontDestroyOnLoad(gameObject);
+#if GAMEUP_UMP_JAVA
+            gameObject.name = ReceiverName;
+#endif
         }
 
         public void BeginPrivacyFlow(Action<PrivacyResult> onCompleted = null)
@@ -155,11 +176,42 @@ namespace GameUp.SDK
 
         private IEnumerator RequestUmpCoroutine()
         {
-#if ADMOB_DEPENDENCIES_INSTALLED && (UNITY_ANDROID || UNITY_IOS)
+#if GAMEUP_UMP_JAVA
+            _umpDone = false;
+            var admob = GameUpAdsConfig.Instance?.admob;
+            bool debugEea = IsDebugEeaAllowed(admob);
+            string testIds = debugEea && admob.umpTestDeviceHashedIds != null
+                ? string.Join(",", admob.umpTestDeviceHashedIds)
+                : string.Empty;
+
+            try
+            {
+                Bridge.CallStatic("requestConsent", Activity, ReceiverName, nameof(OnUmpConsentResult), debugEea, testIds);
+            }
+            catch (Exception e)
+            {
+                // Chỉ xảy ra khi class Java không có trong build (bị strip / thiếu dependency UMP).
+                // Không có bridge thì không có message nào về → thoát ngay thay vì treo luồng privacy mãi.
+                GULogger.Exception(e);
+                _umpDone = true;
+            }
+
+            // Java luôn gửi đúng một message (kể cả khi lỗi/exception) → không cần timeout riêng.
+            // Không thể đặt timeout cứng: form đang hiện thì phải chờ user bấm.
+            while (!_umpDone)
+                yield return null;
+#elif GAMEUP_UMP_PLUGIN
             bool done = false;
 
             var request = new ConsentRequestParameters();
-            ApplyDebugSettings(request);
+            if (IsDebugEeaAllowed(GameUpAdsConfig.Instance?.admob))
+            {
+                request.ConsentDebugSettings = new ConsentDebugSettings
+                {
+                    DebugGeography = DebugGeography.EEA,
+                    TestDeviceHashedIds = GameUpAdsConfig.Instance.admob.umpTestDeviceHashedIds ?? new List<string>()
+                };
+            }
 
             // Callback UMP về từ thread native, trong khi `done` được coroutine đọc trên main thread.
             // Ghi thẳng từ thread khác là race không có memory barrier, và LoadAndShowConsentFormIfRequired
@@ -171,7 +223,7 @@ namespace GameUp.SDK
                     // KHÔNG gán cứng canRequestAds = false ở đây. Update lỗi phần lớn là do mạng
                     // chập chờn lúc cold start, mà consent lưu từ phiên trước vẫn còn hiệu lực —
                     // vẫn phải hỏi CanRequestAds() bên dưới thay vì tự kết luận là không có consent.
-                    GULogger.Warning("GameUp", "PrivacyManager UMP update lỗi: " + error.Message);
+                    GULogger.Warning("GameUp", $"PrivacyManager UMP update lỗi: {error.Message}");
                     done = true;
                     return;
                 }
@@ -179,7 +231,7 @@ namespace GameUp.SDK
                 ConsentForm.LoadAndShowConsentFormIfRequired(formError => MainThreadDispatcher.Enqueue(() =>
                 {
                     if (formError != null)
-                        GULogger.Warning("GameUp", "PrivacyManager UMP form lỗi: " + formError.Message);
+                        GULogger.Warning("GameUp", $"PrivacyManager UMP form lỗi: {formError.Message}");
 
                     done = true;
                 }));
@@ -195,6 +247,75 @@ namespace GameUp.SDK
 #endif
         }
 
+#if GAMEUP_UMP_JAVA
+        private AndroidJavaClass Bridge => _bridge ??= new AndroidJavaClass(JavaBridgeClass);
+
+        private AndroidJavaObject Activity
+        {
+            get
+            {
+                if (_activity != null) return _activity;
+                using (var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    _activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+                return _activity;
+            }
+        }
+
+        /// <summary>Nhận từ GameUpConsent.requestConsent qua UnitySendMessage (đã ở main thread).</summary>
+        private void OnUmpConsentResult(string payload)
+        {
+            ParsePayload(payload, out _canRequestAds, out string error);
+            if (!string.IsNullOrEmpty(error))
+                GULogger.Warning("GameUp", $"PrivacyManager UMP lỗi: {error}");
+            _umpDone = true;
+        }
+
+        /// <summary>Nhận từ GameUpConsent.showPrivacyOptionsForm qua UnitySendMessage.</summary>
+        private void OnPrivacyOptionsResult(string payload)
+        {
+            ParsePayload(payload, out _canRequestAds, out string error);
+            var onError = _privacyOptionsOnError;
+            _privacyOptionsOnError = null;
+
+            if (!string.IsNullOrEmpty(error))
+            {
+                GULogger.Warning("GameUp", $"PrivacyManager privacy options form lỗi: {error}");
+                onError?.Invoke(error);
+                return;
+            }
+
+            GULogger.Log("GameUp", $"PrivacyManager privacy options đóng. canRequestAds={_canRequestAds}");
+        }
+
+        /// <summary>Payload "&lt;0|1&gt;|&lt;lỗi&gt;" — xem GameUpConsent.send.</summary>
+        private static void ParsePayload(string payload, out bool canRequestAds, out string error)
+        {
+            canRequestAds = !string.IsNullOrEmpty(payload) && payload[0] == '1';
+            error = payload != null && payload.Length > 2 ? payload.Substring(2) : string.Empty;
+        }
+#endif
+
+#if GAMEUP_UMP_JAVA || GAMEUP_UMP_PLUGIN
+        /// <summary>
+        /// Giả lập geography EEA để test consent form. Chỉ có tác dụng ở development build —
+        /// bật nhầm ở bản release sẽ ép form lên toàn bộ user nên bị chặn cứng ở đây.
+        /// </summary>
+        private static bool IsDebugEeaAllowed(AdmobAdsSettings admob)
+        {
+            if (admob == null || !admob.umpDebugForceEea) return false;
+
+            if (!Debug.isDebugBuild)
+            {
+                GULogger.Warning("GameUp",
+                    "GameUpAdsConfig.admob.umpDebugForceEea đang bật ở bản release — đã bỏ qua. Nhớ tắt trong config.");
+                return false;
+            }
+
+            GULogger.Warning("GameUp", "PrivacyManager: UMP đang chạy ở chế độ debug (ép geography = EEA).");
+            return true;
+        }
+#endif
+
         /// <summary>
         /// true khi Google yêu cầu app phải có mục "Quản lý tuỳ chọn quyền riêng tư"
         /// (bắt buộc với user EEA). Dùng để quyết định hiện/ẩn nút trong Settings.
@@ -203,7 +324,9 @@ namespace GameUp.SDK
         {
             get
             {
-#if ADMOB_DEPENDENCIES_INSTALLED && (UNITY_ANDROID || UNITY_IOS)
+#if GAMEUP_UMP_JAVA
+                return Bridge.CallStatic<bool>("isPrivacyOptionsRequired", Activity);
+#elif GAMEUP_UMP_PLUGIN
                 return ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
 #else
                 return false;
@@ -217,12 +340,15 @@ namespace GameUp.SDK
         /// </summary>
         public void ShowPrivacyOptionsForm(Action<string> onError = null)
         {
-#if ADMOB_DEPENDENCIES_INSTALLED && (UNITY_ANDROID || UNITY_IOS)
+#if GAMEUP_UMP_JAVA
+            _privacyOptionsOnError = onError;
+            Bridge.CallStatic("showPrivacyOptionsForm", Activity, ReceiverName, nameof(OnPrivacyOptionsResult));
+#elif GAMEUP_UMP_PLUGIN
             ConsentForm.ShowPrivacyOptionsForm(formError => MainThreadDispatcher.Enqueue(() =>
             {
                 if (formError != null)
                 {
-                    GULogger.Warning("GameUp", "PrivacyManager privacy options form lỗi: " + formError.Message);
+                    GULogger.Warning("GameUp", $"PrivacyManager privacy options form lỗi: {formError.Message}");
                     onError?.Invoke(formError.Message);
                     return;
                 }
@@ -239,39 +365,17 @@ namespace GameUp.SDK
         /// <summary>Xoá toàn bộ trạng thái consent đã lưu. CHỈ dùng để test lại form.</summary>
         public void ResetConsent()
         {
-#if ADMOB_DEPENDENCIES_INSTALLED && (UNITY_ANDROID || UNITY_IOS)
+#if GAMEUP_UMP_JAVA || GAMEUP_UMP_PLUGIN
+#if GAMEUP_UMP_JAVA
+            Bridge.CallStatic("reset", Activity);
+#elif GAMEUP_UMP_PLUGIN
             ConsentInformation.Reset();
+#endif
             _completed = false;
             _started = false;
             _canRequestAds = true;
             GULogger.Warning("GameUp", "PrivacyManager: đã reset consent (chỉ dùng khi test).");
 #endif
         }
-
-#if ADMOB_DEPENDENCIES_INSTALLED && (UNITY_ANDROID || UNITY_IOS)
-        /// <summary>
-        /// Giả lập geography EEA để test consent form. Chỉ có tác dụng ở development build —
-        /// bật nhầm ở bản release sẽ ép form lên toàn bộ user nên bị chặn cứng ở đây.
-        /// </summary>
-        private static void ApplyDebugSettings(ConsentRequestParameters request)
-        {
-            var admob = GameUpAdsConfig.Instance?.admob;
-            if (admob == null || !admob.umpDebugForceEea) return;
-
-            if (!Debug.isDebugBuild)
-            {
-                GULogger.Warning("GameUp",
-                    "GameUpAdsConfig.admob.umpDebugForceEea đang bật ở bản release — đã bỏ qua. Nhớ tắt trong config.");
-                return;
-            }
-
-            request.ConsentDebugSettings = new ConsentDebugSettings
-            {
-                DebugGeography = DebugGeography.EEA,
-                TestDeviceHashedIds = admob.umpTestDeviceHashedIds ?? new List<string>()
-            };
-            GULogger.Warning("GameUp", "PrivacyManager: UMP đang chạy ở chế độ debug (ép geography = EEA).");
-        }
-#endif
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using GameUp.Core;
 using UnityEngine;
 using UnityEngine.Scripting; // Bắt buộc cho [Preserve]
 
@@ -87,7 +88,7 @@ namespace GameUp.SDK
                 onClosed: () => { MainThreadDispatcher.Enqueue(() => { _isLoaded[unitId] = false; NotifyAdClosed(where); OnCollapsedNativeBanner?.Invoke(where); Load(where);}); },
                 onClicked: () => { MainThreadDispatcher.Enqueue(() => { }); },
                 onPaid: (val) => { MainThreadDispatcher.Enqueue(() => TrackRevenue(unitId, where, "NativeBanner_Android", val)); },
-                onLog: (msg) => { MainThreadDispatcher.Enqueue(() => Debug.Log($"<color=#00FF00>[GameUp-NativeBanner]</color> {msg}")); }
+                onLog: (msg) => { MainThreadDispatcher.Enqueue(() => GULogger.Verbose("NativeBanner", msg)); }
             );
             _proxies[unitId] = proxy;
             _nativeManager.Call("loadAd", _currentActivity, unitId, proxy);
@@ -209,7 +210,7 @@ namespace GameUp.SDK
 
         [AOT.MonoPInvokeCallback(typeof(Action_String))]
         private static void OnLog_iOS(string message) => MainThreadDispatcher.Enqueue(() => {
-            Debug.Log($"<color=#00FF00>[GameUp-NativeBanner iOS]</color> {message}");
+            GULogger.Verbose("NativeBanner iOS", message);
         });
 #endif
     }

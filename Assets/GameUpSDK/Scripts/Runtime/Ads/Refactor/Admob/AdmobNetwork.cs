@@ -82,16 +82,17 @@ namespace GameUp.SDK
                     AppOpenAd = new AdmobAppOpenAd(units.appOpen);
                     NativeFullScreenAd = new AdmobNativeFullscreenAd(units.nativeAd);
 
-                    AppOpenAd.LoadAll();
-                    NativeFullScreenAd.LoadAll();
-                    BannerAd.LoadAll();
-
-                    InterstitialAd.LoadAll();
-                    RewardedAd.LoadAll();
-
                     NativeOverlayAd = new AdmobNativeOverlayAd(units.nativeOverlay, settings.nativeOverlayOptions);
                     OnInitialized?.Invoke(this);
-                    NativeOverlayAd.LoadAll();
+
+                    // Thứ tự = format cần sớm nhất trước (AOA lúc resume, inter sau màn đầu).
+                    SchedulePreload(settings.preloadStaggerSeconds,
+                        AppOpenAd.LoadAll,
+                        InterstitialAd.LoadAll,
+                        RewardedAd.LoadAll,
+                        BannerAd.LoadAll,
+                        NativeFullScreenAd.LoadAll,
+                        NativeOverlayAd.LoadAll);
 
                     if (settings.showMediationInspector)
                     {
@@ -107,6 +108,21 @@ namespace GameUp.SDK
         }
 
 #if ADMOB_DEPENDENCIES_INSTALLED
+        /// <summary>
+        /// Rải lệnh load của từng format ra nhiều thời điểm thay vì bắn cùng một frame. Mỗi LoadAll là
+        /// vài lời gọi JNI + tạo WebView/AdLoader trên UI thread và mỗi request trả về lại kéo callback
+        /// mediation về cùng lúc — dồn 6 format vào một frame ngay sau init là đỉnh tải main thread
+        /// đúng lúc game còn đang load scene. 0 = hành vi cũ (load hết cùng lúc).
+        /// </summary>
+        private static void SchedulePreload(float interval, params Action[] loads)
+        {
+            for (int i = 0; i < loads.Length; i++)
+            {
+                if (interval <= 0f || i == 0) loads[i]();
+                else TimerHelper.Schedule(interval * i, loads[i]);
+            }
+        }
+
         /// <summary>
         /// Ngoài test devices, RequestConfiguration còn mang các cờ tuân thủ: COPPA
         /// (TagForChildDirectedTreatment), GDPR (TagForUnderAgeOfConsent) và mức nội dung tối đa.

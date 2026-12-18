@@ -18,6 +18,8 @@ import com.google.android.gms.ads.nativead.MediaView;
 import com.google.android.gms.ads.nativead.NativeAd;
 import com.google.android.gms.ads.nativead.NativeAdView;
 
+import com.gameup.ads.UnityCallbackExecutor;
+
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -40,11 +42,11 @@ public class UnityNativeFullScreen {
     private static String currentShowingUnitId = null;
     private static volatile int ctaClickRate = 100;
 
-    private static void sendLog(String unitId, String msg) {
+    private static void sendLog(String unitId, final String msg) {
         String key = unitId != null ? unitId : currentShowingUnitId;
         if (key == null) return;
-        INativeAdCallback cb = callbacksMap.get(key);
-        if (cb != null) cb.onLog(msg);
+        final INativeAdCallback cb = callbacksMap.get(key);
+        if (cb != null) UnityCallbackExecutor.post(() -> cb.onLog(msg));
     }
 
     public static void setCtaClickRate(int rate) { ctaClickRate = Math.max(0, Math.min(100, rate)); }
@@ -73,12 +75,13 @@ public class UnityNativeFullScreen {
                             nativeAd.setOnPaidEventListener(new com.google.android.gms.ads.OnPaidEventListener() {
                                 @Override
                                 public void onPaidEvent(com.google.android.gms.ads.AdValue adValue) {
-                                    INativeAdCallback cb = callbacksMap.get(adUnitId);
-                                    if (cb != null) cb.onAdPaid(adValue.getValueMicros() * 0.000001);
+                                    final INativeAdCallback cb = callbacksMap.get(adUnitId);
+                                    final double value = adValue.getValueMicros() * 0.000001;
+                                    if (cb != null) UnityCallbackExecutor.post(() -> cb.onAdPaid(value));
                                 }
                             });
-                            INativeAdCallback cb = callbacksMap.get(adUnitId);
-                            if (cb != null) cb.onAdLoaded();
+                            final INativeAdCallback cb = callbacksMap.get(adUnitId);
+                            if (cb != null) UnityCallbackExecutor.post(cb::onAdLoaded);
                         }
                     })
                     .withAdListener(new AdListener() {
@@ -86,8 +89,9 @@ public class UnityNativeFullScreen {
                         public void onAdFailedToLoad(LoadAdError adError) {
                             super.onAdFailedToLoad(adError);
                             loadingStatesMap.put(adUnitId, false);
-                            INativeAdCallback cb = callbacksMap.get(adUnitId);
-                            if (cb != null) cb.onAdFailedToLoad(adError.getMessage());
+                            final INativeAdCallback cb = callbacksMap.get(adUnitId);
+                            final String error = adError.getMessage();
+                            if (cb != null) UnityCallbackExecutor.post(() -> cb.onAdFailedToLoad(error));
                         }
                         @Override
                         public void onAdClicked() {
@@ -316,8 +320,8 @@ public class UnityNativeFullScreen {
                     currentShowingAd = null; 
                 }
                 if (currentShowingUnitId != null) {
-                    INativeAdCallback cb = callbacksMap.get(currentShowingUnitId);
-                    if (cb != null) cb.onAdClosed();
+                    final INativeAdCallback cb = callbacksMap.get(currentShowingUnitId);
+                    if (cb != null) UnityCallbackExecutor.post(cb::onAdClosed);
                     currentShowingUnitId = null;
                 }
             }

@@ -1143,6 +1143,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public AdContentRating maxAdContentRating`
 - `public bool umpDebugForceEea`
 - `public List<string> umpTestDeviceHashedIds`
+- `public float preloadStaggerSeconds`
 - `public AdUnitConfigSet units`
 - `public NativeOverlayOptions nativeOverlayOptions`
 

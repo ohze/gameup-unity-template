@@ -92,6 +92,12 @@ namespace GameUp.SDK
         [Tooltip("Hashed device ID cho UMP (UMP in ra trong log lần chạy đầu). KHÁC với testDevices ở trên — cái đó dùng cho ad request.")]
         public List<string> umpTestDeviceHashedIds = new List<string>();
 
+        [Header("Preload sau init")]
+        [Tooltip("Giãn cách (giây, realtime) giữa lệnh load của từng format ngay sau khi AdMob init " +
+                 "(AppOpen → Inter → Rewarded → Banner → Native → NativeOverlay). 0 = load tất cả cùng một frame như cũ.")]
+        [Min(0f)]
+        public float preloadStaggerSeconds = 0.5f;
+
         public AdUnitConfigSet units = new AdUnitConfigSet();
         public NativeOverlayOptions nativeOverlayOptions = new NativeOverlayOptions();
     }
