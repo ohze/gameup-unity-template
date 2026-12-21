@@ -9,7 +9,7 @@ this is not a Unity Canvas/GameObject ad.
 ## Setup
 
 1. Install/enable the AdMob dependency and include AdMob in mediation priority.
-   The implementation is compiled against Google Mobile Ads Unity 10.7.0.
+   The implementation is compiled against Google Mobile Ads Unity 11.5.0.
 2. Open **GameUp > SDK > Setup > AdMob**.
 3. Fill **Native Overlay (AdMob Unity API)** IDs for Android/iOS. This configuration
    is independent of the old native and banner IDs. Placement IDs and optional

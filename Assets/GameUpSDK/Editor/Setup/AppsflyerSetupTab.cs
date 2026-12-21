@@ -80,6 +80,23 @@ namespace GameUp.SDK.Editor.Setup
         {
             var rc = so.FindProperty("remoteConfig");
 
+            EditorGUILayout.LabelField("ad_impression", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(so.FindProperty("isAdmobLinkedToFirebase"), new GUIContent("AdMob đã liên kết Firebase"));
+            EditorGUILayout.HelpBox(
+                "Bật khi AdMob → App settings → Linked services đã nối với Firebase: Google tự log ad_impression cho AdMob, SDK ngừng log tay để doanh thu không bị đếm đôi. " +
+                "Bật mà chưa liên kết thì Firebase sẽ KHÔNG có doanh thu AdMob.",
+                MessageType.None);
+            EditorGUILayout.Space(6);
+
+            EditorGUILayout.LabelField("Doanh thu IAP (in_app_purchase)", EditorStyles.boldLabel);
+            EditorGUILayout.PropertyField(so.FindProperty("logIapRevenueToFirebaseIOS"), new GUIContent("SDK log trên iOS"));
+            EditorGUILayout.PropertyField(so.FindProperty("logIapRevenueToFirebaseAndroid"), new GUIContent("SDK log trên Android"));
+            EditorGUILayout.HelpBox(
+                "iOS: để bật — Unity IAP v5 dùng StoreKit 2, Firebase không tự thu được.\n" +
+                "Android: để tắt nếu Firebase đã liên kết Google Play (Google tự log); chưa liên kết thì bật. Cả hai cùng log = đếm đôi doanh thu.",
+                MessageType.None);
+            EditorGUILayout.Space(6);
+
             EditorGUILayout.LabelField("Firebase Remote Config Defaults", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
                 "Đây là giá trị mặc định (SetDefaults) khi chưa fetch được Remote Config. Tên field = key trên Firebase Console.",

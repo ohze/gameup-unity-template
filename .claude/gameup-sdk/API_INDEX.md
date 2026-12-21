@@ -106,6 +106,21 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public readonly BooleanVar IsRemoveInter`
 - `public readonly BooleanVar IsRemoveAllAds`
 
+### `public static class AdFormatName`
+
+`GameUp.SDK` · [Scripts/Runtime/Ads/AdFormatName.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/AdFormatName.cs)
+
+> Tên định dạng ad thống nhất gửi lên analytics / MMP. Mỗi mediation ghi một kiểu ("Interstitial_High", "INTER", "rewarded_video", "NativeBanner_iOS"…) — gửi thẳng lên thì cùng một định dạng bị tách thành nhiều dòng báo cáo.
+
+- `public const string Banner`
+- `public const string MRec`
+- `public const string Interstitial`
+- `public const string Rewarded`
+- `public const string AppOpen`
+- `public const string Native`
+- `public const string Unknown`
+- `public static string Normalize(string rawFormat)`
+
 ### `public static class AdHistoryTracker`
 
 `GameUp.SDK` · [Scripts/Runtime/Ads/AdHistoryTracker.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/AdHistoryTracker.cs)
@@ -128,6 +143,9 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public double? Revenue { get; set; }`
 - `public string Currency { get; set; }`
 - `public string ResolvedCurrency { get; }`
+- `public string FormatName { get; }`
+- `public bool HasValidRevenue { get; }`
+- `public bool IsServedByAdmob { get; }`
 
 ### `public static class AdsEvent`
 
@@ -145,6 +163,9 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string RewardLoadFail`
 - `public const string RewardShow`
 - `public const string RewardShowComplete`
+- `public const string AppOpenStartLoad`
+- `public const string AppOpenCompleteLoad`
+- `public const string AppOpenLoadFail`
 - `public const string AdsRequest`
 - `public const string AdsAvailable`
 - `public const string AdsShowSuccess`
@@ -159,6 +180,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string ParamAdType`
 - `public const string ParamPlacement`
 - `public const string ParamAfLevel`
+- `public const string ParamMediation`
 - `public const string AdTypeBanner`
 - `public const string AdTypeInterstitial`
 - `public const string AdTypeRewardedVideo`
@@ -167,6 +189,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public static bool CaptureAdSource { get; set; }`
 - `public static event Action<AdImpressionData> OnImpressionDataReady`
 - `public static event Action<string, string> OnBannerSwap`
+- `public static string GetMediationName(MediationProvider provider)`
 
 ### `public class AdsExample : MonoBehaviour`
 
@@ -324,7 +347,8 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 - `public void RegisterPlacementLevel(string where, int level)`
 - `public void SubscribeToNetwork(IAdNetwork network)`
-- `public void LogAdsEventManager(string eventName, string adType, string placement, string failReason = null)`
+- `public void LogVideoAdsRequested(string adType, string where, bool isAvailable)`
+- `public void LogAdsEventManager(string eventName, string adType, string placement, string failReason = null, string mediation = null)`
 
 ### `public enum BannerFormatType`
 
@@ -491,12 +515,12 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public event Action<string, string> OnAdLoadFailedEvent`
 - `public event Action<string, string> OnAdClosedEvent`
 - `public event Action<string, string> OnAdDisplayedEvent`
-- `public event Action<string, string, double> OnAdPaidEvent`
+- `public event Action<string, string, double, string> OnAdPaidEvent`
 - `public event Action<string, string> OnAdLogEvent`
 - `protected override void Awake()`
 - `public void RequestAd(string adUnit)`
 - `public bool IsAdReady(string adUnit)`
-- `public void ShowFullScreenAd(string adUnit, string where)`
+- `public bool ShowFullScreenAd(string adUnit, string where)`
 - `public void ForceCloseAd()`
 
 ### `public class RuntimeCollapsibleUI : MonoBehaviour`
@@ -579,6 +603,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `protected readonly AdUnitType _adType`
 - `protected readonly string _networkName`
 - `protected const int LoadRetryExponentCap`
+- `public event Action<string> OnAdRequested`
 - `public event Action<string> OnAdLoaded`
 - `public event Action<string, string> OnAdLoadFailed`
 - `public event Action<string> OnAdDisplayed`
@@ -597,6 +622,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `protected void HandleLoadFailed(string unitId, string where, EcpmFloor floor, string error)`
 - `protected void HandleLoadSuccess(string unitId, string where)`
 - `protected void LogTrace(string phase, string unitId, string where, string extra = null)`
+- `protected void MarkShown(string unitId, string where)`
 - `protected void TrackRevenue(string adUnitId, string placement, string adFormat, double revenue, string currency = null, string adNetwork = null, string debugAdSource = null)`
 - `protected string WhereByKey(string key)`
 - `protected EcpmFloor FloorOf(string unitId)`
@@ -931,6 +957,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string WaveComplete`
 - `public const string StartLevel1`
 - `public const string CompleteLevel1`
+- `public const string InAppPurchase`
 - `public const string AfCompleteRegistration`
 - `public const string AfLevelAchieved`
 - `public const string AfPurchase`
@@ -940,6 +967,10 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string ParamValue`
 - `public const string ParamAmount`
 - `public const string ParamItemName`
+- `public const string ParamCurrency`
+- `public const string ParamQuantity`
+- `public const string ParamProductId`
+- `public const string ParamTransactionId`
 - `public const string ParamSource`
 - `public const string ParamLevel`
 - `public const string ParamIndex`
@@ -957,6 +988,22 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string ParamAfSuccess`
 - `public const string ParamAfTutorialId`
 - `public const string ParamContentId`
+
+### `public static class AppLovinPurchaseTracker`
+
+`GameUp.SDK` · [Scripts/Runtime/Analytics/AppLovinPurchaseTracker.cs](Assets/GameUpSDK/Scripts/Runtime/Analytics/AppLovinPurchaseTracker.cs)
+
+> Gửi lượt mua thẳng cho AppLovin (event "iap" của SDK) để tối ưu campaign AppLovin khi project KHÔNG chuyển IAP qua MMP. Tắt mặc định: MMP đã chuyển event mua mà bật thêm ở đây là AppLovin tính đôi doanh thu.
+
+- `public const string EventPurchase`
+- `public const string ParamAmount`
+- `public const string ParamCurrency`
+- `public const string ParamSku`
+- `public const string ParamTransactionId`
+- `public const string ParamReceiptData`
+- `public const string ParamReceiptSignature`
+- `public static void Track(double revenue, string currency, string productId, string orderId, string unityReceipt)`
+- `public static Dictionary<string, string> BuildParameters(double revenue, string currency, string productId, string orderId, string unityReceipt, bool isAndroid)`
 
 ### `public class AppMetricaActivator : MonoSingleton<AppMetricaActivator>`
 
@@ -1065,11 +1112,13 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public static void LogWaveFail(int level, int wave)`
 - `public static void LogWaveComplete(int level, int wave)`
 - `public static void LogCompleteRegistration(string registrationMethod)`
-- `public static void LogPurchase(string currencyCode, int quantity, string contentId, string purchasePrice, string orderId, string registrationMethod = null, string customerUserId = null, int? level = null)`
+- `public static void LogPurchase(string currencyCode, int quantity, string contentId, string purchasePrice, string orderId, string registrationMethod = null, string customerUserId = null, int? level = null, string receipt = null)`
+- `public static bool ShouldLogPurchaseRevenueToFirebase(bool isIOS, GameUpSdkConfig config)`
 - `public static void SetCustomerUserId(string userId)`
 - `public static void LogTutorialCompletion(bool success, string tutorialId = null)`
 - `public static void LogAchievementUnlocked(string contentId, int? level = null)`
 - `public static void LogAdImpression(AdImpressionData data)`
+- `public static bool ShouldLogImpressionToFirebase(AdImpressionData data, bool isAdmobLinkedToFirebase)`
 
 ### `public enum MmpProvider`
 
@@ -1079,9 +1128,21 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 - `AppsFlyer, Adjust`
 
+### `public sealed class PendingActionQueue`
+
+`GameUp.SDK` · [Scripts/Runtime/Analytics/PendingActionQueue.cs](Assets/GameUpSDK/Scripts/Runtime/Analytics/PendingActionQueue.cs)
+
+> Giữ các lệnh gọi tới một SDK chưa init xong rồi chạy lại đúng thứ tự. Chỉ dùng trên main thread.
+
+- `public int Count { get; }`
+- `public PendingActionQueue(int capacity)`
+- `public bool TryEnqueue(Action action)`
+- `public void Flush()`
+- `public void Clear()`
+
 ## Scripts/Runtime/AppsFlyerCheck
 
-### `public class AppsFlyerUtils : MonoSingleton<AppsFlyerUtils>, IAppsFlyerPurchaseRevenueDataSource, IAppsFlyerPurchaseRevenueDataSourceStoreKit2, IAppsFlyerPurchaseValidation`
+### `public class AppsFlyerUtils : MonoSingleton<AppsFlyerUtils>`
 
 `GameUp.SDK` · [Scripts/Runtime/AppsFlyerCheck/AppsFlyerUtils.cs](Assets/GameUpSDK/Scripts/Runtime/AppsFlyerCheck/AppsFlyerUtils.cs)
 
@@ -1091,13 +1152,9 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `protected override void Awake()`
 - `public static bool ShouldSkipManualPurchaseRevenueEvent()`
 - `public static void SetCustomerUserId(string userId)`
-- `public static void LogAdRevenue(AFAdRevenueData adRevenueData, Dictionary<string, string> additionalParameters = null)`
-- `public static void LogAdRevenue(string monetizationNetwork, MediationNetwork mediationNetwork, double eventRevenue, string revenueCurrency, Dictionary<string, string> additionalParameters = null)`
+- `public static void LogAdRevenue(object adRevenueData, Dictionary<string, string> additionalParameters = null)`
+- `public static void LogAdRevenue(string monetizationNetwork, int mediationNetwork, double eventRevenue, string revenueCurrency, Dictionary<string, string> additionalParameters = null)`
 - `public static void LogEvents(string eventName, Dictionary<string, string> eventValues = null)`
-- `public void didReceivePurchaseRevenueValidationInfo(string validationInfo)`
-- `public void didReceivePurchaseRevenueError(string error)`
-- `public Dictionary<string, object> PurchaseRevenueAdditionalParametersForProducts(HashSet<object> products, HashSet<object> transactions)`
-- `public Dictionary<string, object> PurchaseRevenueAdditionalParametersStoreKit2ForProducts(HashSet<object> products, HashSet<object> transactions)`
 
 ## Scripts/Runtime/Config
 
@@ -1242,6 +1299,9 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public AppsFlyerSettings appsFlyer`
 - `public AdjustSettings adjust`
 - `public AppMetricaSettings appMetrica`
+- `public bool isAdmobLinkedToFirebase`
+- `public bool logIapRevenueToFirebaseIOS`
+- `public bool logIapRevenueToFirebaseAndroid`
 - `public RemoteConfigDefaults remoteConfig`
 - `public static GameUpSdkConfig Instance { get; }`
 - `public static GameUpSdkConfig Resolve(GameUpSdkConfig overrideAsset)`
@@ -1264,6 +1324,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public List<string> testDevices`
 - `public float preloadStaggerSeconds`
 - `public Color bannerBackgroundColor`
+- `public bool trackPurchasesToAppLovin`
 - `public AdUnitConfigSet units`
 
 ### `public class RemoteConfigDefaults`
@@ -1327,6 +1388,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public Action<bool> onInitialized`
 - `public bool IsInitialized { get; }`
 - `protected override void Awake()`
+- `public static void RunWhenReady(Action action)`
 - `public static void LogEventsAPI(string eventId, Dictionary<object, object> param = null)`
 - `public static void LogEvent(string eventName, string paramName, string paramValue)`
 - `public static void LogEvent(string eventName, Parameter[] parameters)`

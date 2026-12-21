@@ -13,12 +13,20 @@ namespace GameUp.SDK
 {
     public class FirebaseUtils : MonoSingleton<FirebaseUtils>
     {
+        private const int MaxPendingLogs = 500;
+
         private bool _initialized;
         public Action<bool> onInitialized;
-        /// <summary>True khi Firebase Ä‘Ã£ init xong (dÃ¹ng Ä‘á»ƒ RemoteConfig init sau).</summary>
+        /// <summary>True khi Firebase đã init xong (dùng để RemoteConfig init sau).</summary>
         public new bool IsInitialized => _initialized;
 
 #if FIREBASE_DEPENDENCIES_INSTALLED
+        /// <summary>Log phát sinh trước khi Firebase init xong (app open lúc cold start, event đầu phiên).</summary>
+        private readonly PendingActionQueue _pendingLogs = new PendingActionQueue(MaxPendingLogs);
+
+        /// <summary>Init thất bại hẳn: phiên này không gửi được gì nữa, không giữ log làm gì.</summary>
+        private bool _hasInitFailed;
+
         protected override void Awake()
         {
             base.Awake();
@@ -33,8 +41,7 @@ namespace GameUp.SDK
                 {
                     if (task.IsCanceled || task.IsFaulted)
                     {
-                        Debug.LogError("[Firebase] Init failed: " + (task.Exception?.Message ?? "Unknown"));
-                        onInitialized?.Invoke(false);
+                        HandleInitFailed(task.Exception?.Message ?? "Unknown");
                         return;
                     }
 
@@ -45,8 +52,7 @@ namespace GameUp.SDK
                     }
                     else
                     {
-                        Debug.LogError("[Firebase] Could not resolve dependencies: " + dependencyStatus);
-                        onInitialized?.Invoke(false);
+                        HandleInitFailed($"Could not resolve dependencies: {dependencyStatus}");
                     }
                 });
             }
@@ -59,16 +65,45 @@ namespace GameUp.SDK
 
         private void Initialized()
         {
+            // CheckAndFixDependencies chỉ soát Google Play services: thiếu / sai google-services.json thì tới đây Firebase mới ném lỗi.
+            // Đánh dấu sẵn sàng trước đó là mọi event sau này đều ném theo và chặn luôn việc load ads.
+            try
+            {
+                FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
+                Crashlytics.IsCrashlyticsCollectionEnabled = true;
+            }
+            catch (Exception e)
+            {
+                HandleInitFailed(e.Message);
+                return;
+            }
+
             _initialized = true;
-            FirebaseAnalytics.SetAnalyticsCollectionEnabled(true);
-            Crashlytics.IsCrashlyticsCollectionEnabled = true;
+            _pendingLogs.Flush();
             onInitialized?.Invoke(true);
         }
 
-        private bool IsEditor()
+        private void HandleInitFailed(string error)
         {
-            return Application.platform == RuntimePlatform.OSXEditor ||
-                Application.platform == RuntimePlatform.WindowsEditor;
+            _hasInitFailed = true;
+            GULogger.Error("GameUp", $"[Firebase] Init failed: {error} — bỏ {_pendingLogs.Count} log đang chờ, phiên này không có analytics.");
+            _pendingLogs.Clear();
+            onInitialized?.Invoke(false);
+        }
+
+        private static bool IsEditor() => Application.isEditor;
+
+        /// <summary>Chạy ngay nếu Firebase đã sẵn sàng, chưa thì giữ lại tới lúc init xong. Gọi trên main thread.</summary>
+        public static void RunWhenReady(Action action) => Instance.RunOrQueue(action);
+
+        private void RunOrQueue(Action action)
+        {
+            if (_initialized)
+            {
+                action();
+                return;
+            }
+            if (!_hasInitFailed) _pendingLogs.TryEnqueue(action);
         }
 
         public static void LogEventsAPI(string eventId, Dictionary<object, object> param = null)
@@ -97,7 +132,11 @@ namespace GameUp.SDK
 
         private void _LogEventWithParameters(string eventId, Parameter[] parameters)
         {
-            if (!_initialized) return;
+            if (!_initialized)
+            {
+                RunOrQueue(() => _LogEventWithParameters(eventId, parameters));
+                return;
+            }
             if (IsEditor())
             {
                 Debug.Log("[Firebase] " + eventId);
@@ -113,7 +152,13 @@ namespace GameUp.SDK
 
         private void _LogEvents(string eventId, Dictionary<object, object> param = null)
         {
-            if (!_initialized) return;
+            if (!_initialized)
+            {
+                // Chép lại: AdsTracker dùng chung một dictionary cho mọi event.
+                var snapshot = param == null ? null : new Dictionary<object, object>(param);
+                RunOrQueue(() => _LogEvents(eventId, snapshot));
+                return;
+            }
             if (IsEditor())
             {
                 Debug.Log("[Firebase] " + eventId);

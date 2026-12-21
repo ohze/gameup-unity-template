@@ -21,6 +21,8 @@ namespace GameUp.SDK
         public const string WaveComplete = "wave_complete";
         public const string StartLevel1 = "start_level_1";
         public const string CompleteLevel1 = "complete_level_1";
+        /// <summary>Event doanh thu IAP chuẩn của Firebase — cùng tên với event Google tự log khi app liên kết Google Play.</summary>
+        public const string InAppPurchase = "in_app_purchase";
 
         // ---------- AppsFlyer Events ----------
 
@@ -37,6 +39,10 @@ namespace GameUp.SDK
         /// <summary>Custom metric thay cho <c>value</c> ở event tiền ảo — xem <see cref="GameUpAnalytics.LogSpendVirtualCurrency(string, double, string, string)"/>.</summary>
         public const string ParamAmount = "amount";
         public const string ParamItemName = "item_name";
+        public const string ParamCurrency = "currency";
+        public const string ParamQuantity = "quantity";
+        public const string ParamProductId = "product_id";
+        public const string ParamTransactionId = "transaction_id";
         public const string ParamSource = "source";
         public const string ParamLevel = "level";
         public const string ParamIndex = "index";

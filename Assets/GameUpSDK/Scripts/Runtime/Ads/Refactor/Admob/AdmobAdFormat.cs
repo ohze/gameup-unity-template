@@ -110,6 +110,7 @@ namespace GameUp.SDK
                             Load(where);
                         });
                     };
+                    MarkShown(unitId, where);
                     ad.Show();
                     return;
                 }
@@ -218,6 +219,7 @@ namespace GameUp.SDK
                     // Trước đây onSuccess bắn ngay lúc nhận thưởng (ad còn đang hiện) và độc lập với nhánh
                     // close, nên reward tới sau close = gọi cả onFail lẫn onSuccess. Giờ chốt lúc đóng ad,
                     // giống MAX/LevelPlay.
+                    MarkShown(unitId, where);
                     ad.Show((reward) => MainThreadDispatcher.Enqueue(gate.MarkEarned));
                     return;
                 }
@@ -335,6 +337,7 @@ namespace GameUp.SDK
                             Load(where);
                         });
                     };
+                    MarkShown(unitId, where);
                     ad.Show();
                     return;
                 }
@@ -469,6 +472,7 @@ namespace GameUp.SDK
                     _pendingShow.Remove(unitId);
                     _visible.Add(unitId);
                     NotifyAdDisplayed(where);
+                    MarkShown(unitId, where);
                     banner.Show();
                     return;
                 }
@@ -574,6 +578,10 @@ namespace GameUp.SDK
         // Dictionary để lưu lại ánh xạ unitId -> where khi gọi RequestAd
         private readonly Dictionary<string, string> _unitIdToWhere = new Dictionary<string, string>();
 
+        // onSuccess của lần show đang hiển thị, gọi khi ad đóng (giống interstitial). Manager chặn show
+        // chồng nên mỗi lúc chỉ có một.
+        private Action _pendingShowSuccess;
+
         public AdmobNativeFullscreenAd(AdUnitConfig config) : base(config, AdUnitType.NativeAd, "Admob")
         {
             // Đăng ký các sự kiện từ Manager
@@ -613,7 +621,10 @@ namespace GameUp.SDK
 
                 if (FullScreenNativeAdManager.Instance.IsAdReady(unitId))
                 {
-                    FullScreenNativeAdManager.Instance.ShowFullScreenAd(unitId, where);
+                    if (FullScreenNativeAdManager.Instance.ShowFullScreenAd(unitId, where))
+                        _pendingShowSuccess = onSuccess;
+                    else
+                        onFail?.Invoke();
                     return;
                 }
             }
@@ -631,15 +642,20 @@ namespace GameUp.SDK
         // CALLBACKS TỪ MANAGER
         // =========================================================================
 
-        private void OnNativeAdPaid(string unitId, string where, double value)
+        private void OnNativeAdPaid(string unitId, string where, double value, string currency)
         {
-            TrackRevenue(unitId, where, "NativeFullscreen", value);
+            TrackRevenue(unitId, where, "NativeFullscreen", value, currency);
         }
 
         private void OnNativeAdClosed(string unitId, string where)
         {
+            // Lấy ra trước khi gọi: onSuccess có thể mở ngay một native ad khác.
+            Action onSuccess = _pendingShowSuccess;
+            _pendingShowSuccess = null;
+
             NotifyAdClosed(where);
             Load(where);
+            onSuccess?.Invoke();
         }
 
         private void OnNativeAdLoaded(string unitId)

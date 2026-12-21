@@ -145,7 +145,8 @@ namespace GameUp.SDK
                                 {
                                     AdNetwork = "Admob", Mediation = MediationProvider.Admob, DebugAdSource = adSource,
                                     AdUnit = id, InstanceName = entry.Where,
-                                    AdFormat = "native_overlay", Revenue = value.Value / 1000000d
+                                    AdFormat = "native_overlay", Revenue = value.Value / 1000000d,
+                                    Currency = value.CurrencyCode
                                 });
                             });
                         };

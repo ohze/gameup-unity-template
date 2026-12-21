@@ -88,6 +88,9 @@ namespace GameUp.SDK
 
             if (!configuration.IsSuccessfullyInitialized)
                 GULogger.Error("GameUp", "MaxNetwork: MAX init không thành công — kiểm tra SDK Key và kết nối mạng.");
+            // SDK key trống hoặc sai vẫn được native báo là init thành công, chỉ thiếu country (server chưa trả cấu hình).
+            else if (string.IsNullOrEmpty(configuration.CountryCode))
+                GULogger.Error("GameUp", "MaxNetwork: MAX chưa nhận được cấu hình từ server nên sẽ không có quảng cáo — kiểm tra SDK Key (86 ký tự) và kết nối mạng.");
             else
                 GULogger.Log("GameUp", $"MaxNetwork Initialized | country={configuration.CountryCode} | testMode={configuration.IsTestModeEnabled}");
 

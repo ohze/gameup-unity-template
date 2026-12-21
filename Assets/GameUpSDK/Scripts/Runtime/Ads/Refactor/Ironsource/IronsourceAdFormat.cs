@@ -204,7 +204,7 @@ namespace GameUp.SDK
         {
 #if LEVELPLAY_DEPENDENCIES_INSTALLED
             string unitId = _config.ResolveUnitId(_adType, where, EcpmFloor.All);
-            return _isLoaded.TryGetValue(unitId, out var loaded) && loaded;
+            return !string.IsNullOrEmpty(unitId) && _isLoaded.TryGetValue(unitId, out var loaded) && loaded;
 #else
             return false;
 #endif
@@ -255,7 +255,7 @@ namespace GameUp.SDK
         {
 #if LEVELPLAY_DEPENDENCIES_INSTALLED
             string unitId = _config.ResolveUnitId(_adType, where, EcpmFloor.All);
-            if (_ads.TryGetValue(unitId, out var ad) && ad != null) ad.HideAd();
+            if (!string.IsNullOrEmpty(unitId) && _ads.TryGetValue(unitId, out var ad) && ad != null) ad.HideAd();
 #endif
         }
         public void Restore(string where) => Show(where);

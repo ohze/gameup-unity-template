@@ -47,9 +47,7 @@ namespace GameUp.SDK.Editor.Setup
             EditorGUIUtility.labelWidth = 240f;
 
             EditorGUILayout.BeginVertical("box");
-            EditorGUILayout.PropertyField(config.FindProperty("appOpenOnColdStart"),
-                new GUIContent("App Open lúc mở app (cold start)",
-                    "Bật = AOA được hiện ngay lần mở app đầu tiên. Tắt = AOA chỉ hiện khi user quay lại app từ nền."));
+            DrawColdStartToggle(config);
             EditorGUILayout.PropertyField(config.FindProperty("nativeCtaClickRate"),
                 new GUIContent("Native CTA Click Rate (%)",
                     "Tỉ lệ biến toàn bộ vùng Native Ad thành CTA. Remote Config native_cta_click_rate ghi đè giá trị này."));
@@ -91,6 +89,11 @@ namespace GameUp.SDK.Editor.Setup
             EditorGUILayout.PropertyField(max.FindPropertyRelative("verboseLogging"), new GUIContent("Verbose Logging (debug)"));
             EditorGUILayout.PropertyField(max.FindPropertyRelative("preloadStaggerSeconds"), new GUIContent("Preload Stagger (giây)"));
             EditorGUILayout.PropertyField(max.FindPropertyRelative("bannerBackgroundColor"), new GUIContent("Banner Background"));
+            EditorGUILayout.PropertyField(max.FindPropertyRelative("trackPurchasesToAppLovin"), new GUIContent("Gửi IAP thẳng cho AppLovin"));
+            EditorGUILayout.HelpBox(
+                "Campaign AppLovin nên lấy doanh thu IAP qua MMP: trên AppsFlyer / Adjust bật partner AppLovin và chuyển event mua (kèm giá trị). " +
+                "Chỉ bật ô trên khi không đi qua MMP — bật cả hai là đếm đôi. Android: nhập Google Public Key trên dashboard AppLovin để xác thực hoá đơn.",
+                MessageType.None);
             EditorGUILayout.EndVertical();
 
             EditorGUILayout.Space();
@@ -100,7 +103,36 @@ namespace GameUp.SDK.Editor.Setup
             DrawAdUnitConfig(units.FindPropertyRelative("banner"), "Banner / MREC Configuration", AdUnitType.Banner, platform, isAdmob: false);
             DrawAdUnitConfig(units.FindPropertyRelative("interstitial"), "Interstitial Configuration", AdUnitType.Interstitial, platform);
             DrawAdUnitConfig(units.FindPropertyRelative("rewarded"), "Rewarded Configuration", AdUnitType.RewardedVideo, platform);
+            DrawAppOpenConfig(units, platform);
+            EditorGUILayout.HelpBox(
+                "MAX trong SDK này gồm: Banner, MREC (chọn Banner Size = MediumRectangle), Interstitial, Rewarded, App Open. " +
+                "Chưa có Native Ad của MAX — cần native thì cấu hình ở tab AdMob.", MessageType.None);
+        }
+
+        /// <summary>Ad unit App Open kèm điều kiện hiện: thiếu lệnh gọi từ game thì có ID cũng không bao giờ thấy ad.</summary>
+        private static void DrawAppOpenConfig(SerializedProperty units, AdMobIdEditorPlatform platform)
+        {
             DrawAdUnitConfig(units.FindPropertyRelative("appOpen"), "App Open Configuration", AdUnitType.AppOpen, platform);
+            DrawColdStartToggle(units.serializedObject);
+            EditorGUILayout.HelpBox(
+                "SDK tự NẠP App Open nhưng game phải gọi HIỆN: AdsManager.Instance.ShowAppOpenAds(\"resume\") trong OnApplicationPause(false), " +
+                "và sau màn loading nếu bật cold start. SDK tự chặn khi đang có ad khác hoặc đã mua Remove Ads. " +
+                "Nên thêm CrossFormatCooldownCondition để App Open không hiện ngay sau Interstitial / Rewarded.", MessageType.Info);
+            EditorGUILayout.Space();
+        }
+
+        private static void DrawColdStartToggle(SerializedObject config)
+        {
+            var coldStart = config.FindProperty("appOpenOnColdStart");
+            if (coldStart == null) return;
+
+            // Label dài hơn labelWidth mặc định của cửa sổ Setup ⇒ nới ra để không bị cắt chữ.
+            float previousLabelWidth = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = 240f;
+            EditorGUILayout.PropertyField(coldStart,
+                new GUIContent("App Open lúc mở app (cold start)",
+                    "Dùng chung cho mọi mạng. Bật = AOA được hiện ngay lần mở app đầu tiên. Tắt = AOA chỉ hiện khi user quay lại app từ nền."));
+            EditorGUIUtility.labelWidth = previousLabelWidth;
         }
 
         public static void DrawIronSourceSection(SerializedProperty ironSource, AdMobIdEditorPlatform platform)
@@ -125,7 +157,7 @@ namespace GameUp.SDK.Editor.Setup
             DrawAdUnitConfig(units.FindPropertyRelative("banner"), "Banner Configuration", AdUnitType.Banner, platform);
             DrawAdUnitConfig(units.FindPropertyRelative("interstitial"), "Interstitial Configuration", AdUnitType.Interstitial, platform);
             DrawAdUnitConfig(units.FindPropertyRelative("rewarded"), "Rewarded Configuration", AdUnitType.RewardedVideo, platform);
-            DrawAdUnitConfig(units.FindPropertyRelative("appOpen"), "App Open Configuration", AdUnitType.AppOpen, platform);
+            DrawAppOpenConfig(units, platform);
             DrawAdUnitConfig(units.FindPropertyRelative("nativeAd"), "Native Ad Configuration", AdUnitType.NativeAd, platform);
         }
 

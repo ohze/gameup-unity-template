@@ -50,14 +50,17 @@ namespace GameUp.SDK
             if (settings == null) return;
 
             // SDK.prefab không còn nhúng AppsFlyerObject (để project chọn Adjust không dính missing script),
-            // nên tự tạo khi scene chưa có. Start() của component mới vẫn chạy sau Awake này → nhận đủ config.
-            if (afObject == null) afObject = CreateAppsFlyerObject();
+            // nên tự tạo khi scene chưa có và tự init (xem StartAppsFlyer).
+            bool isOwned = afObject == null;
+            if (isOwned) afObject = CreateAppsFlyerObject();
 
             // Chuỗi rỗng trong asset không ghi đè giá trị đang có trên prefab (tránh xoá key khi chưa migrate).
             if (!string.IsNullOrWhiteSpace(settings.devKey)) afObject.devKey = settings.devKey;
             if (!string.IsNullOrWhiteSpace(settings.appIdIOS)) afObject.appID = settings.appIdIOS;
             afObject.isDebug = settings.isDebug;
             afObject.getConversionData = settings.getConversionData;
+
+            if (isOwned) _ownedAppsFlyerObject = afObject;
 
             if (string.IsNullOrWhiteSpace(afObject.devKey))
                 GULogger.Warning("GameUp", "AppsFlyerUtils: chưa có Dev Key (GameUp → SDK → Setup → AppsFlyer) — AppsFlyer sẽ không ghi nhận install.");
@@ -71,11 +74,36 @@ namespace GameUp.SDK
             // Giữ đúng tên "AppsFlyerObject" như prefab gốc của AppsFlyer; làm con để sống cùng SDK root.
             var go = new GameObject("AppsFlyerObject");
             go.transform.SetParent(transform, false);
-            return go.AddComponent<AppsFlyerObjectScript>();
+            var afObject = go.AddComponent<AppsFlyerObjectScript>();
+            // Chỉ dùng để nhận callback conversion data (UnitySendMessage vẫn tới component bị tắt).
+            afObject.enabled = false;
+            return afObject;
+        }
+
+        /// <summary>
+        /// Thay <c>AppsFlyerObjectScript.Start()</c>: bản gốc gọi startSDK ngay nên không có chỗ đặt hai thiết lập bắt buộc
+        /// phải nằm GIỮA initSDK và startSDK.
+        /// </summary>
+        private static void StartAppsFlyer(AppsFlyerObjectScript afObject)
+        {
+            AppsFlyer.setIsDebug(afObject.isDebug);
+            AppsFlyer.initSDK(afObject.devKey, afObject.appID, afObject.getConversionData ? afObject : null);
+            // Gửi chuỗi TCF do UMP ghi: thiếu tín hiệu consent (DMA) thì Google Ads không nhận conversion của user EEA.
+            AppsFlyer.enableTCFDataCollection(true);
+#if UNITY_IOS && !UNITY_EDITOR
+            // Không chờ thì install đầu tiên được gửi trước khi user trả lời ATT → mất IDFA, attribution iOS sai.
+            AppsFlyer.waitForATTUserAuthorizationWithTimeoutInterval(AttWaitSeconds);
+#endif
+            AppsFlyer.startSDK();
         }
 #endif
 
 #if APPSFLYER_DEPENDENCIES_INSTALLED && !GAMEUP_MMP_ADJUST
+        /// <summary>Object do SDK tự tạo — SDK chịu trách nhiệm init. Null khi scene đã có sẵn AppsFlyerObject tự init.</summary>
+        private AppsFlyerObjectScript _ownedAppsFlyerObject;
+
+        private const int AttWaitSeconds = 60;
+
         private static bool _purchaseConnectorInitialized;
         private static bool _purchaseConnectorInitializing;
 
@@ -89,6 +117,7 @@ namespace GameUp.SDK
 
         private void Start()
         {
+            if (_ownedAppsFlyerObject != null) StartAppsFlyer(_ownedAppsFlyerObject);
             TryInitPurchaseConnector();
         }
 

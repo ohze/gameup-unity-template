@@ -4,6 +4,7 @@
     "references": [
         "GameUp.SDK.Runtime",
         "GameUp.SDK.Installer",
+        "GameUp.SDK.Editor",
         "MaxSdk.Scripts",
         "GameUp.Core.Runtime",
         "UnityEngine.TestRunner",

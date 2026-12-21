@@ -26,6 +26,12 @@ namespace GameUp.SDK.Editor
 
             bool isIOS = target == BuildTarget.iOS;
             bool isRelease = (report.summary.options & BuildOptions.Development) == 0;
+            foreach (var issue in CollectIssues(config, isIOS, isRelease))
+                Debug.LogWarning($"[GameUpSDK] MMP: {issue}");
+        }
+
+        internal static List<string> CollectIssues(GameUpSdkConfig config, bool isIOS, bool isRelease)
+        {
             var issues = new List<string>();
 
 #if GAMEUP_MMP_ADJUST
@@ -42,8 +48,7 @@ namespace GameUp.SDK.Editor
 #endif
 #endif
 
-            foreach (var issue in issues)
-                Debug.LogWarning($"[GameUpSDK] MMP: {issue}");
+            return issues;
         }
 
         private static void CollectAdjustIssues(AdjustSettings adjust, bool isIOS, bool isRelease, List<string> issues)

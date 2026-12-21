@@ -859,6 +859,8 @@ GameUpAnalytics.LogPurchase("USD", 1, "no_ads_pack", "1.99", "order_123");
 GameUpAnalytics.LogAchievementUnlocked("first_win", level: 1);
 ```
 
+**IAP:** mua qua `MyIAPManager` thì `LogPurchase` đã được gọi tự động — gọi tay thêm là đếm đôi doanh thu. Giá truyền vào là số dấu chấm (`"1.99"`), không phải chuỗi giá đã localize.
+
 **Ad revenue:** log tự động qua `AdsEvent.OnImpressionDataReady` trong `AdsManager` — không cần gọi tay `LogAdImpression` trong luồng thường.
 
 ### B10.8. FirebaseRemoteConfigUtils

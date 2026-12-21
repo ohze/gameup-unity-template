@@ -1,4 +1,5 @@
 using System;
+using GameUp.Core;
 
 namespace GameUp.SDK
 {
@@ -24,7 +25,21 @@ namespace GameUp.SDK
         /// <summary>Mã tiền tệ ISO 4217 của <see cref="Revenue"/>. Để trống = USD (MAX / LevelPlay luôn trả USD).</summary>
         public string Currency { get; set; }
 
-        public string ResolvedCurrency => string.IsNullOrWhiteSpace(Currency) ? "USD" : Currency;
+        public string ResolvedCurrency => string.IsNullOrWhiteSpace(Currency) ? "USD" : Currency.Trim().ToUpperInvariant();
+
+        /// <summary>Định dạng đã chuẩn hoá (<see cref="AdFormatName"/>) — giá trị gửi lên analytics / MMP thay cho <see cref="AdFormat"/> thô.</summary>
+        public string FormatName => AdFormatName.Normalize(AdFormat);
+
+        /// <summary>
+        /// false khi mediation không biết giá trị: MAX trả -1, một số adapter trả NaN. Gửi lên sẽ trừ vào doanh thu hoặc
+        /// bị dashboard loại cả event. Doanh thu 0 vẫn hợp lệ (impression có thật, chỉ là không có giá).
+        /// </summary>
+        public bool HasValidRevenue => Revenue.HasValue && Revenue.Value >= 0d
+                                                        && !double.IsNaN(Revenue.Value) && !double.IsInfinity(Revenue.Value);
+
+        /// <summary>Impression do mạng AdMob phục vụ, kể cả khi AdMob chạy bên trong MAX / LevelPlay.</summary>
+        public bool IsServedByAdmob => Mediation == MediationProvider.Admob
+                                       || (AdNetwork != null && AdNetwork.IndexOf("admob", StringComparison.OrdinalIgnoreCase) >= 0);
     }
 
     /// <summary>
@@ -43,8 +58,43 @@ namespace GameUp.SDK
         /// <summary>Bật để AdMob đọc thêm <see cref="AdImpressionData.DebugAdSource"/>. Mặc định tắt: build thật không gọi thêm API native.</summary>
         public static bool CaptureAdSource { get; set; }
 
-        internal static void RaiseImpressionDataReady(AdImpressionData data) => OnImpressionDataReady?.Invoke(data);
+        /// <summary>Gọi từng listener riêng: listener của game ném lỗi không được làm mất phần log doanh thu chạy sau nó.</summary>
+        internal static void RaiseImpressionDataReady(AdImpressionData data)
+        {
+            if (OnImpressionDataReady == null) return;
+            if (!data.HasValidRevenue)
+            {
+                GULogger.Warning("GameUp", $"Bỏ qua ad revenue không hợp lệ: {data.Revenue} | {data.AdNetwork} | {data.AdUnit}");
+                return;
+            }
+
+            foreach (var listener in OnImpressionDataReady.GetInvocationList())
+            {
+                try
+                {
+                    ((Action<AdImpressionData>)listener).Invoke(data);
+                }
+                catch (Exception e)
+                {
+                    GULogger.Exception(e, "GameUp.Ads OnImpressionDataReady");
+                }
+            }
+        }
+
         internal static void RaiseBannerSwap(string lastWhere, string currentWhere) => OnBannerSwap?.Invoke(lastWhere, currentWhere);
+
+        /// <summary>Giá trị param <see cref="ParamMediation"/>: mediation đã nạp / hiện quảng cáo.</summary>
+        public static string GetMediationName(MediationProvider provider)
+        {
+            return provider switch
+            {
+                MediationProvider.Admob => "admob",
+                MediationProvider.Max => "max",
+                MediationProvider.IronSource => "levelplay",
+                _ => "unknown",
+            };
+        }
+
         // Interstitial Events
         public const string InterStartLoad = "ad_inter_start_load";
         public const string InterCompleteLoad = "ad_inter_complete_load";
@@ -58,6 +108,11 @@ namespace GameUp.SDK
         public const string RewardLoadFail = "ad_rewarded_load_fail";
         public const string RewardShow = "ad_rewarded_show";
         public const string RewardShowComplete = "ad_rewarded_show_complete";
+
+        // App Open Events
+        public const string AppOpenStartLoad = "ad_app_open_start_load";
+        public const string AppOpenCompleteLoad = "ad_app_open_complete_load";
+        public const string AppOpenLoadFail = "ad_app_open_load_fail";
 
         // Manager / waterfall events (AdsManager)
         public const string AdsRequest = "ads_request";
@@ -78,6 +133,7 @@ namespace GameUp.SDK
         public const string ParamAdType = "ad_type";
         public const string ParamPlacement = "placement";
         public const string ParamAfLevel = "af_level";
+        public const string ParamMediation = "mediation";
 
         // Ad type values (for ParamAdType / placement context)
         public const string AdTypeBanner = "banner";

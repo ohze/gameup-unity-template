@@ -1,7 +1,7 @@
 {
     "name": "GameAnalyticsSDK",
     "rootNamespace": "GameAnalyticsSDK",
-    "references": [],
+    "references": ["MaxSdk.Scripts", "Unity.LevelPlay"],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

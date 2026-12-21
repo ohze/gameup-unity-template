@@ -22,7 +22,7 @@ public class NativeBannerManager {
 
     public interface AdCallback {
         void onLoaded(); void onFailed(String error); void onDisplayed(); 
-        void onClosed(); void onClicked(); void onPaid(double value);
+        void onClosed(); void onClicked(); void onPaid(double value, String currency);
         void onLog(String message);
     }
 
@@ -79,8 +79,9 @@ public class NativeBannerManager {
                                     @Override
                                     public void onPaidEvent(com.google.android.gms.ads.AdValue adValue) {
                                         final AdCallback cb = activeCallback != null ? activeCallback : callback;
-                                        final double value = adValue.getValueMicros() * 0.000001;
-                                        if (cb != null) UnityCallbackExecutor.post(() -> cb.onPaid(value));
+                                        final double value = adValue.getValueMicros() / 1000000d;
+                                        final String currency = adValue.getCurrencyCode();
+                                        if (cb != null) UnityCallbackExecutor.post(() -> cb.onPaid(value, currency));
                                     }
                                 });
                                 currentState = AdState.LOADED;

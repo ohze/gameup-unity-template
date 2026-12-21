@@ -212,10 +212,10 @@ namespace GameUp.SDK.Installer
                 Required = false,
                 AssemblyName = "GoogleMobileAds",
                 Method = InstallMethod.UnityPackage,
-                BundledFileNames = new[] { "GoogleMobileAds-v10.7.0.unitypackage" },
+                BundledFileNames = new[] { "GoogleMobileAds-v11.5.0.unitypackage" },
                 HostedUrls = new[]
                 {
-                    "https://github.com/DuyOhze119/sdk-gameup/releases/download/deps/GoogleMobileAds-v10.7.0.unitypackage",
+                    "https://github.com/googleads/googleads-mobile-unity/releases/download/v11.5.0/GoogleMobileAds-v11.5.0.unitypackage",
                 },
                 DownloadUrl = "https://github.com/googlesamples/unity-admob-sdk/releases",
                 DownloadLabel = "Tải AdMob Plugin →",
@@ -225,6 +225,8 @@ namespace GameUp.SDK.Installer
                     "Assets/Plugins/Android/GoogleMobileAdsPlugin.androidlib",
                     "Assets/Plugins/Android/googlemobileads-unity.aar",
                     "Assets/Plugins/iOS/GADUAdNetworkExtras.h",
+                    "Assets/Plugins/iOS/unity-plugin-library.a",
+                    "Assets/Plugins/iOS/unity-plugin-library.xcframework",
                 },
                 InstallPriority = 30,
             },
@@ -740,10 +742,8 @@ namespace GameUp.SDK.Installer
         // Define do editor script của chính SDK third-party ghi vào Player Settings.
         private const string GameAnalyticsThirdPartyDefinePrefix = "gameanalytics_";
         private const string AppmetricaThirdPartyDefinePrefix = "APPMETRICA_FEATURES_";
-        private const string AdMobReleaseApiUrl = "https://api.github.com/repos/googleads/googleads-mobile-unity/releases/latest";
         private const string AdMobUnityPackagePrefix = "GoogleMobileAds-v";
         private const string AdMobUnityPackageSuffix = ".unitypackage";
-        private UnityWebRequest _admobLatestReleaseRequest;
 
         // ── Tra version AdMob adapter (OpenUPM registry giữ metadata + GMA tối thiểu của từng bản) ──
         private const string OpenUpmRegistryUrl = "https://package.openupm.com/";
@@ -781,9 +781,6 @@ namespace GameUp.SDK.Installer
         /// với GUID mới, file cũ còn lại → "Assembly with name ... already exists" và trùng Dependencies.xml.
         /// </summary>
         private readonly HashSet<PackageDef> _adapterCleanReinstall = new HashSet<PackageDef>();
-
-        private string[] _admobUpdateOriginalHostedUrls;
-        private string[] _admobUpdateOriginalBundledFileNames;
 
         // ─── Static helpers ───────────────────────────────────────────────────────
 
@@ -957,8 +954,7 @@ namespace GameUp.SDK.Installer
                 _parallelTasks = null;
             }
 
-            _admobLatestReleaseRequest?.Dispose();
-            _admobLatestReleaseRequest = null;
+            CancelGmaLookup();
             CancelAdapterVersionLookup();
             CancelMaxAdapterLookup();
         }
@@ -1017,6 +1013,7 @@ namespace GameUp.SDK.Installer
         private void EditorUpdateRepaintWhenBusy()
         {
             DropStalePendingImports();
+            ContinueMaxAdapterUpdate();
 
             bool compiling = EditorApplication.isCompiling;
             bool busy = IsInstallOrDownloadBusy();
@@ -1041,7 +1038,7 @@ namespace GameUp.SDK.Installer
         {
             bool hasQueueItems = _installQueue.Count > 0;
             bool hasRunningAddRequest = _currentAddRequest != null && !_currentAddRequest.IsCompleted;
-            bool hasResolvingAdMobLatest = _admobLatestReleaseRequest != null && !_admobLatestReleaseRequest.isDone;
+            bool hasResolvingAdMobLatest = _gmaLookupRequest != null;
             bool hasRunningParallelDownloads = _parallelTasks?.Any(t => !t.IsDone && t.Request != null && !t.Request.isDone) == true;
             bool hasInstallingPackage = s_packages.Any(p => p.IsInstalling);
             bool hasDeferredAdapterInstall = _afterAdapterVersionsResolved != null;
@@ -1524,6 +1521,7 @@ namespace GameUp.SDK.Installer
             }
 
             DrawMissingMaxAdaptersNotice();
+            DrawAdSdkUpdateCard();
 
             if (missingManual.Count > 0)
             {
@@ -2090,7 +2088,7 @@ namespace GameUp.SDK.Installer
                      && !string.Equals(pkg.LatestVersion, pkg.TargetVersion, StringComparison.Ordinal))
                 GUILayout.Label(
                     $"Bản mới nhất {pkg.LatestVersion} cần Google Mobile Ads ≥ {pkg.LatestRequiredGma ?? "?"} — " +
-                    "bấm \"Cập nhật bản AdMob mới nhất\" ở tab Dependencies để dùng được.",
+                    "chỉ dùng được khi GameUp SDK hỗ trợ bản Google Mobile Ads đó.",
                     _descStyle);
         }
 
@@ -2173,7 +2171,7 @@ namespace GameUp.SDK.Installer
         private void DrawPackageRow(PackageDef pkg, bool allowPerPackageRemove)
         {
             bool isDownloading = _parallelTasks?.Any(t => t.Pkg == pkg && !t.IsDone) == true;
-            bool isResolvingAdMobLatest = IsAdMobPackage(pkg) && _admobLatestReleaseRequest != null;
+            bool isResolvingAdMobLatest = IsAdMobPackage(pkg) && _gmaLookupRequest != null;
             bool isInstalling = pkg.IsInstalling
                                 || (_isBatchInstalling && _installQueue.Contains(pkg))
                                 || isDownloading
@@ -2261,11 +2259,11 @@ namespace GameUp.SDK.Installer
                 }
             }
 
-            if (IsAdMobPackage(pkg))
+            if (IsAdMobPackage(pkg) && pkg.IsInstalled)
             {
                 EditorGUI.BeginDisabledGroup(IsInstallOrDownloadBusy());
-                if (GUILayout.Button("Cập nhật bản AdMob mới nhất", GUILayout.Width(ActionWidth), GUILayout.Height(22)))
-                    StartAdMobLatestUpdate(pkg);
+                if (GUILayout.Button("Cập nhật AdMob + adapter", GUILayout.Width(ActionWidth), GUILayout.Height(22)))
+                    RunAfterGui(() => StartAdSdkUpdate(includeMax: false));
                 EditorGUI.EndDisabledGroup();
             }
 
@@ -3282,7 +3280,7 @@ namespace GameUp.SDK.Installer
         /// <summary>GMA đang cài (UPM hoặc .unitypackage); chưa cài thì lấy version installer sẽ cài.</summary>
         private static string GetEffectiveGmaVersion()
         {
-            return GetInstalledGmaVersion() ?? GetBundledGmaVersion();
+            return s_plannedGmaVersion ?? GetInstalledGmaVersion() ?? GetBundledGmaVersion();
         }
 
         private static string GetInstalledGmaVersion()
@@ -3482,143 +3480,6 @@ namespace GameUp.SDK.Installer
                    && string.Equals(pkg.AssemblyName, "GoogleMobileAds", StringComparison.OrdinalIgnoreCase);
         }
 
-        private void StartAdMobLatestUpdate(PackageDef pkg)
-        {
-            if (pkg == null || IsInstallOrDownloadBusy())
-                return;
-
-            _admobLatestReleaseRequest?.Dispose();
-            _admobLatestReleaseRequest = null;
-
-            pkg.IsInstalling = true;
-            pkg.InstallError = null;
-            Repaint();
-
-            var req = UnityWebRequest.Get(AdMobReleaseApiUrl);
-            req.SetRequestHeader("Accept", "application/vnd.github+json");
-            req.SetRequestHeader("User-Agent", "GameUpSDK-Installer");
-            _admobLatestReleaseRequest = req;
-
-            var op = req.SendWebRequest();
-            op.completed += _ =>
-            {
-                // Window có thể đã bị đóng khi request về → không thao tác trên instance đã destroy.
-                if (this == null)
-                {
-                    req.Dispose();
-                    return;
-                }
-
-                ResolveAndInstallLatestAdMob(pkg, req);
-            };
-        }
-
-        private void ResolveAndInstallLatestAdMob(PackageDef pkg, UnityWebRequest request)
-        {
-            _admobLatestReleaseRequest = null;
-
-            if (request.result != UnityWebRequest.Result.Success)
-            {
-                pkg.IsInstalling = false;
-                pkg.InstallError = "Không lấy được bản AdMob mới nhất: " + request.error;
-                request.Dispose();
-                Repaint();
-                return;
-            }
-
-            string body = request.downloadHandler?.text;
-            request.Dispose();
-
-            if (!TryParseLatestAdMobAsset(body, out string fileName, out string downloadUrl, out string releaseTag, out string error))
-            {
-                pkg.IsInstalling = false;
-                pkg.InstallError = error;
-                Repaint();
-                return;
-            }
-
-            _admobUpdateOriginalHostedUrls = pkg.HostedUrls;
-            _admobUpdateOriginalBundledFileNames = pkg.BundledFileNames;
-            pkg.HostedUrls = new[] { downloadUrl };
-            pkg.BundledFileNames = new[] { fileName };
-
-            StartParallelDownloadAndImport(new List<PackageDef> { pkg }, onAllDone: () =>
-            {
-                pkg.HostedUrls = _admobUpdateOriginalHostedUrls;
-                pkg.BundledFileNames = _admobUpdateOriginalBundledFileNames;
-                _admobUpdateOriginalHostedUrls = null;
-                _admobUpdateOriginalBundledFileNames = null;
-
-                Debug.Log($"[GameUpSDK] AdMob latest update completed from release {releaseTag}: {fileName}");
-                RefreshStatus();
-            });
-        }
-
-        private static bool TryParseLatestAdMobAsset(
-            string releaseJson,
-            out string fileName,
-            out string downloadUrl,
-            out string releaseTag,
-            out string error)
-        {
-            fileName = null;
-            downloadUrl = null;
-            releaseTag = null;
-            error = null;
-
-            if (string.IsNullOrWhiteSpace(releaseJson))
-            {
-                error = "Không nhận được dữ liệu release từ GitHub.";
-                return false;
-            }
-
-            Dictionary<string, object> root;
-            try
-            {
-                root = SimpleJsonHelper.ParseObject(releaseJson);
-            }
-            catch (Exception ex)
-            {
-                error = "Parse release AdMob thất bại: " + ex.Message;
-                return false;
-            }
-
-            if (root == null)
-            {
-                error = "Dữ liệu release AdMob không hợp lệ.";
-                return false;
-            }
-
-            releaseTag = root.TryGetValue("tag_name", out var tagObj) ? tagObj?.ToString() : "unknown";
-            if (!root.TryGetValue("assets", out var assetsObj) || !(assetsObj is List<object> assets))
-            {
-                error = "Release AdMob không có danh sách assets.";
-                return false;
-            }
-
-            foreach (var assetObj in assets)
-            {
-                if (!(assetObj is Dictionary<string, object> asset))
-                    continue;
-
-                string name = asset.TryGetValue("name", out var nameObj) ? nameObj?.ToString() : null;
-                string url = asset.TryGetValue("browser_download_url", out var urlObj) ? urlObj?.ToString() : null;
-                if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(url))
-                    continue;
-                if (!name.StartsWith(AdMobUnityPackagePrefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (!name.EndsWith(AdMobUnityPackageSuffix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                fileName = name;
-                downloadUrl = url;
-                return true;
-            }
-
-            error = "Không tìm thấy file GoogleMobileAds-v*.unitypackage trong release mới nhất.";
-            return false;
-        }
-
         /// <summary>
         /// Tải tất cả file của tất cả packages cùng lúc (parallel).
         /// Khi toàn bộ download xong → import từng package theo nhóm → gọi onAllDone.
@@ -3715,6 +3576,12 @@ namespace GameUp.SDK.Installer
             // ─── Tất cả done → import theo nhóm package ───────────────────────
             EditorApplication.update -= PollParallelDownloads;
 
+            if (TryAbortIncompleteUpdate())
+            {
+                FinishParallelDownloads();
+                return;
+            }
+
             // Group tasks by package
             var byPkg = _parallelTasks
                 .GroupBy(t => t.Pkg)
@@ -3734,9 +3601,17 @@ namespace GameUp.SDK.Installer
                     pkg.InstallError = "Xử lý/tải file thất bại:\n" + string.Join("\n", errorMsgs);
 
                 if (successPaths.Count > 0 && TryRemoveAdapterBeforeReinstall(pkg))
+                {
+                    RemoveObsoleteGmaFiles(pkg);
                     ImportUnityPackage(pkg, successPaths);
+                }
             }
 
+            FinishParallelDownloads();
+        }
+
+        private void FinishParallelDownloads()
+        {
             _parallelTasks = null;
 
             var cb = _parallelDoneCallback;

@@ -228,6 +228,7 @@ namespace GameUp.IAP
 
             _purchaseCallbacks[productId] = onPurchaseComplete;
             _purchaseLevels[productId] = level;
+            PendingPurchaseStore.MarkStarted(productId, level);
             LogPurchaseStart(productId, level);
             _storeController.PurchaseProduct(product);
         }
@@ -573,7 +574,10 @@ namespace GameUp.IAP
         private void OnPurchasePending(PendingOrder order)
         {
             var productId = GetProductIdFromOrder(order);
-            var isStartedInThisSession = TakePendingPurchase(productId, out var callback, out var level);
+            TakePendingPurchase(productId, out var callback, out var level);
+            // Đã lưu xuống máy nên vẫn nhận ra lượt mua được duyệt muộn (tiền mặt, Ask to Buy) hoặc app bị tắt giữa chừng.
+            var isStartedByUser = PendingPurchaseStore.TryTake(productId, out var savedLevel);
+            level ??= savedLevel;
 
             var validation = ValidateOrder(order, productId);
             if (!IsPurchaseGranted(validation))
@@ -587,14 +591,14 @@ namespace GameUp.IAP
                 return;
             }
 
-            callback?.Invoke(true);
-
-            // Chỉ log doanh thu cho lượt mua bắt đầu trong session này. Order pending
-            // được store trả lại lúc khởi động cũng đi qua đây, log nữa là đếm trùng.
-            if (isStartedInThisSession)
+            // Mỗi lần bấm mua chỉ log doanh thu một lần: order store trả lại lần nữa, gia hạn subscription hay promo code
+            // không có dấu "đã bấm mua" nên không bị tính. Log trước callback để lỗi trong code game không làm mất doanh thu.
+            if (isStartedByUser)
             {
                 LogOrderPurchaseSuccess(order, productId, level);
             }
+
+            callback?.Invoke(true);
 
             _storeController.ConfirmPurchase(order);
             GULogger.Log(Tag, $"Purchase processed and confirmed. productId={productId} validation={validation}");
@@ -604,6 +608,8 @@ namespace GameUp.IAP
         {
             var productId = GetProductIdFromOrder(order);
             TakePendingPurchase(productId, out var callback, out var level);
+            // Còn một giao dịch đang chờ duyệt thì giữ dấu, để khi nó hoàn tất vẫn log được doanh thu.
+            if (order.FailureReason != PurchaseFailureReason.ExistingPurchasePending) PendingPurchaseStore.Clear(productId);
 
             GULogger.Warning(Tag, $"Purchase failed. productId={productId} reason={order.FailureReason} details={order.Details}");
             LogPurchaseFail(productId, order.FailureReason.ToString(), level);
@@ -686,32 +692,27 @@ namespace GameUp.IAP
                 : "receipt_validator_unavailable";
         }
 
-        private bool TakePendingPurchase(string productId, out Action<bool> callback, out int? level)
+        private void TakePendingPurchase(string productId, out Action<bool> callback, out int? level)
         {
             callback = null;
             level = null;
 
             if (string.IsNullOrWhiteSpace(productId))
             {
-                return false;
+                return;
             }
 
-            var hasPendingPurchase = false;
             if (_purchaseLevels.TryGetValue(productId, out var storedLevel))
             {
                 level = storedLevel;
                 _purchaseLevels.Remove(productId);
-                hasPendingPurchase = true;
             }
 
             if (_purchaseCallbacks.TryGetValue(productId, out var storedCallback))
             {
                 callback = storedCallback;
                 _purchaseCallbacks.Remove(productId);
-                hasPendingPurchase = true;
             }
-
-            return hasPendingPurchase;
         }
 
         private void LogOrderPurchaseSuccess(Order order, string productId, int? level)
@@ -720,7 +721,7 @@ namespace GameUp.IAP
             var orderId = order.Info?.TransactionID ?? string.Empty;
             if (product?.metadata == null)
             {
-                LogPurchaseSuccess(productId, "USD", "0", orderId, level);
+                LogPurchaseSuccess(productId, "USD", "0", orderId, level, null);
                 return;
             }
 
@@ -728,7 +729,7 @@ namespace GameUp.IAP
                 ? "USD"
                 : product.metadata.isoCurrencyCode;
             var purchasePrice = product.metadata.localizedPrice.ToString(CultureInfo.InvariantCulture);
-            LogPurchaseSuccess(productId, currencyCode, purchasePrice, orderId, level);
+            LogPurchaseSuccess(productId, currencyCode, purchasePrice, orderId, level, order.Info?.Receipt);
         }
 
         private static string GetProductIdFromOrder(Order order)
@@ -790,14 +791,14 @@ namespace GameUp.IAP
             GameUpAnalytics.LogFirebaseParams(EventIapPurchaseFail, p);
         }
 
-        private void LogPurchaseSuccess(string productId, string currencyCode, string purchasePrice, string orderId, int? level)
+        private void LogPurchaseSuccess(string productId, string currencyCode, string purchasePrice, string orderId, int? level, string receipt)
         {
             if (!enableAnalytics)
             {
                 return;
             }
 
-            GameUpAnalytics.LogPurchase(currencyCode, 1, productId, purchasePrice, orderId, null, null, level);
+            GameUpAnalytics.LogPurchase(currencyCode, 1, productId, purchasePrice, orderId, null, null, level, receipt);
         }
     }
 }

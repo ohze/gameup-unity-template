@@ -19,6 +19,13 @@ namespace GameUp.SDK
         [HideInInspector] [SerializeField] private AdUnitConfig bannerConfig;
         [HideInInspector] [SerializeField] private AdUnitConfig nativeAdConfig;
 
+#if ADMOB_DEPENDENCIES_INSTALLED
+        /// <summary>Google đợi adapter chậm nhất tới 30 giây mới báo init xong; quá mốc này (giây) thì load luôn bằng các mạng đã sẵn sàng.</summary>
+        private const float AdapterInitTimeout = 10f;
+
+        private bool _isInitializing;
+#endif
+
         public bool IsInitialized { get; private set; }
 
         public Action<IAdNetwork> OnInitialized { get; set; }
@@ -40,7 +47,7 @@ namespace GameUp.SDK
         public void Initialize()
         {
 #if ADMOB_DEPENDENCIES_INSTALLED
-            if (IsInitialized) return;
+            if (IsInitialized || _isInitializing) return;
 
             var settings = Settings;
             if (settings == null)
@@ -49,6 +56,7 @@ namespace GameUp.SDK
                 return;
             }
 
+            _isInitializing = true;
             var timeInit = Time.realtimeSinceStartup;
             GULogger.Log("GameUp", $"Initializing Admob Network: {Time.realtimeSinceStartup}");
 
@@ -62,52 +70,53 @@ namespace GameUp.SDK
                 GoogleMobileAds.Common.MobileAdsEventExecutor.ExecuteInUpdate(() =>
                 {
                     GULogger.Log("GameUp", $"Initialized Admob Network: {Time.realtimeSinceStartup} - Total time initialized: {Time.realtimeSinceStartup - timeInit}");
-                    var adapterStatusMap = initStatus.getAdapterStatusMap();
-                    foreach (var adapter in adapterStatusMap)
+                    foreach (var adapter in initStatus.getAdapterStatusMap())
                     {
-                        string name = adapter.Key;
                         var status = adapter.Value;
-
-                        // In ra log: Tên mạng - Trạng thái - Thời gian trễ - Mô tả lỗi (nếu có)
-                        GULogger.Log($"[AdMob Init] adapter: {name} | status: {status.InitializationState} | Độ trễ: {status.Latency}ms | Phản hồi: {status.Description}");
+                        GULogger.Log($"[AdMob Init] adapter: {adapter.Key} | status: {status.InitializationState} | Độ trễ: {status.Latency}ms | Phản hồi: {status.Description}");
                     }
-
-                    IsInitialized = true;
-                    GULogger.Log("[GameUp] AdmobNetwork Initialized.");
-
-                    var units = settings.units;
-                    InterstitialAd = new AdmobInterstitialAd(units.interstitial);
-                    RewardedAd = new AdmobRewardedAd(units.rewarded);
-                    BannerAd = new AdmobBannerDispatcher(units.banner);
-                    AppOpenAd = new AdmobAppOpenAd(units.appOpen);
-                    NativeFullScreenAd = new AdmobNativeFullscreenAd(units.nativeAd);
-
-                    NativeOverlayAd = new AdmobNativeOverlayAd(units.nativeOverlay, settings.nativeOverlayOptions);
-                    OnInitialized?.Invoke(this);
-
-                    // Thứ tự = format cần sớm nhất trước (AOA lúc resume, inter sau màn đầu).
-                    AdPreloadScheduler.Schedule(settings.preloadStaggerSeconds,
-                        AppOpenAd.LoadAll,
-                        InterstitialAd.LoadAll,
-                        RewardedAd.LoadAll,
-                        BannerAd.LoadAll,
-                        NativeFullScreenAd.LoadAll,
-                        NativeOverlayAd.LoadAll);
-
-                    if (settings.showMediationInspector)
-                    {
-                        GoogleMobileAds.Api.MobileAds.OpenAdInspector(error =>
-                        {
-                            if (error != null)
-                                GULogger.Error("GameUp", $"AdmobNetwork OpenAdInspector: {error.GetMessage()}");
-                        });
-                    }
+                    CompleteInitialization(settings);
                 });
             });
+            TimerHelper.Schedule(AdapterInitTimeout, () => CompleteInitialization(settings));
 #endif
         }
 
 #if ADMOB_DEPENDENCIES_INSTALLED
+        /// <summary>Chạy một lần: khi mọi adapter init xong, hoặc khi hết <see cref="AdapterInitTimeout"/>.</summary>
+        private void CompleteInitialization(AdmobAdsSettings settings)
+        {
+            if (IsInitialized) return;
+
+            IsInitialized = true;
+            GULogger.Log("[GameUp] AdmobNetwork Initialized.");
+
+            var units = settings.units;
+            InterstitialAd = new AdmobInterstitialAd(units.interstitial);
+            RewardedAd = new AdmobRewardedAd(units.rewarded);
+            BannerAd = new AdmobBannerDispatcher(units.banner);
+            AppOpenAd = new AdmobAppOpenAd(units.appOpen);
+            NativeFullScreenAd = new AdmobNativeFullscreenAd(units.nativeAd);
+            NativeOverlayAd = new AdmobNativeOverlayAd(units.nativeOverlay, settings.nativeOverlayOptions);
+            OnInitialized?.Invoke(this);
+
+            // Thứ tự = format cần sớm nhất trước (AOA lúc resume, inter sau màn đầu).
+            AdPreloadScheduler.Schedule(settings.preloadStaggerSeconds,
+                AppOpenAd.LoadAll,
+                InterstitialAd.LoadAll,
+                RewardedAd.LoadAll,
+                BannerAd.LoadAll,
+                NativeFullScreenAd.LoadAll,
+                NativeOverlayAd.LoadAll);
+
+            if (!settings.showMediationInspector) return;
+            GoogleMobileAds.Api.MobileAds.OpenAdInspector(error =>
+            {
+                if (error != null)
+                    GULogger.Error("GameUp", $"AdmobNetwork OpenAdInspector: {error.GetMessage()}");
+            });
+        }
+
         /// <summary>
         /// Ngoài test devices, RequestConfiguration còn mang các cờ tuân thủ: COPPA
         /// (TagForChildDirectedTreatment), GDPR (TagForUnderAgeOfConsent) và mức nội dung tối đa.

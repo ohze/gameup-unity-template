@@ -32,6 +32,11 @@ namespace GameUp.SDK.Editor.Setup
         /// <summary>Object để PingObject khi bấm vào. Null với prefab chưa load được.</summary>
         public UnityEngine.Object Target;
 
+        /// <summary>Sửa tại chỗ bằng một nút. Null = phải xử lý tay theo <see cref="Fix"/>.</summary>
+        public Action AutoFix;
+
+        public string AutoFixLabel;
+
         public string Title => string.IsNullOrEmpty(ObjectPath) ? Location : $"{Location} → {ObjectPath}";
     }
 

@@ -78,6 +78,16 @@ Kế thừa những class này thay vì tự viết lại. **abstract** = bắt 
 - `public string GetMultipliedLocalizedPrice(string productId, string defaultPrice, int multiplier)`
 - `public bool TryGetSubscriptionInfo(string productId, out SubscriptionInfo subscriptionInfo)`
 
+### `public static class PendingPurchaseStore`
+
+`GameUp.IAP` · [Runtime/PendingPurchaseStore.cs](Assets/GameUpIAP/Runtime/PendingPurchaseStore.cs)
+
+> Ghi nhớ xuống máy các sản phẩm người chơi đã bấm mua mà chưa có kết quả. Không có nó thì lượt mua được duyệt ở phiên sau (tiền mặt, Ask to Buy, app bị tắt giữa chừng) không phân biệt được với order store gửi lại, nên mất log doanh thu.
+
+- `public static void MarkStarted(string productId, int? level)`
+- `public static bool TryTake(string productId, out int? level)`
+- `public static void Clear(string productId)`
+
 ### `public enum ReceiptValidationResult`
 
 `GameUp.IAP` · [Runtime/ReceiptValidationResult.cs](Assets/GameUpIAP/Runtime/ReceiptValidationResult.cs)

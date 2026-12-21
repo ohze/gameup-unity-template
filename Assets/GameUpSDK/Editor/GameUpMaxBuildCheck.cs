@@ -19,6 +19,7 @@ namespace GameUp.SDK.Editor
     public class GameUpMaxBuildCheck : IPreprocessBuildWithReport
     {
         private const string SetupHint = "Sửa ở GameUp → SDK → Setup.";
+        private const string InternalSettingsPath = "ProjectSettings/AppLovinInternalSettings.json";
 
         /// <summary>Chạy trước mọi bước build của plugin MAX, vốn đọc AppLovinSettings.</summary>
         public int callbackOrder => int.MinValue;
@@ -38,16 +39,16 @@ namespace GameUp.SDK.Editor
                 Debug.LogWarning($"[GameUpSDK] MAX: {issue}");
         }
 
-        private static List<string> CollectIssues(GameUpAdsConfig config, bool isIOS, bool isRelease)
+        internal static List<string> CollectIssues(GameUpAdsConfig config, bool isIOS, bool isRelease)
         {
             var issues = new List<string>();
-            var settings = AppLovinSettings.Instance;
+            var settings = FindSettings();
 
-            if (string.IsNullOrWhiteSpace(settings != null ? settings.SdkKey : config.max.sdkKey))
+            if (string.IsNullOrWhiteSpace(config.max.sdkKey) && string.IsNullOrWhiteSpace(settings != null ? settings.SdkKey : null))
                 issues.Add($"Chưa có SDK Key — MAX sẽ không init được. {SetupHint}");
 
             CollectUnitIssues(config.max.units, isIOS, issues);
-            CollectAdapterIssues(settings, isIOS, issues);
+            CollectAdapterIssues(config, settings, isIOS, issues);
             CollectConsentIssues(issues);
 
             if (isRelease && config.max.showMediationDebugger)
@@ -55,6 +56,13 @@ namespace GameUp.SDK.Editor
             if (isRelease && config.max.verboseLogging)
                 issues.Add($"Verbose Logging đang bật trong build release. {SetupHint}");
             return issues;
+        }
+
+        /// <summary>Không dùng <c>AppLovinSettings.Instance</c>: getter đó tự TẠO asset, mà hàm này còn chạy khi chỉ mở cửa sổ Setup.</summary>
+        private static AppLovinSettings FindSettings()
+        {
+            string[] guids = AssetDatabase.FindAssets($"t:{nameof(AppLovinSettings)}");
+            return guids.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<AppLovinSettings>(AssetDatabase.GUIDToAssetPath(guids[0]));
         }
 
         private static void CollectUnitIssues(AdUnitConfigSet units, bool isIOS, List<string> issues)
@@ -79,21 +87,23 @@ namespace GameUp.SDK.Editor
                    || (config.enableWaterfallFloor && (!string.IsNullOrWhiteSpace(high) || !string.IsNullOrWhiteSpace(medium)));
         }
 
-        private static void CollectAdapterIssues(AppLovinSettings settings, bool isIOS, List<string> issues)
+        private static void CollectAdapterIssues(GameUpAdsConfig config, AppLovinSettings settings, bool isIOS, List<string> issues)
         {
             var missing = MaxAdapterCatalog.FindMissingNetworks(File.ReadAllText("Packages/manifest.json"), isIOS);
             if (missing.Count > 0)
                 issues.Add($"Thiếu adapter mặc định: {string.Join(", ", missing)}. Cài ở GameUp → SDK → Setup Dependencies → tab MAX Mediation.");
 
             string googleName = MaxAdapterCatalog.DefaultNetworks[0].DisplayName;
-            string appId = settings == null ? null : isIOS ? settings.AdMobIosAppId : settings.AdMobAndroidAppId;
+            string appId = isIOS ? config.admob.appIdIOS : config.admob.appIdAndroid;
+            if (string.IsNullOrWhiteSpace(appId) && settings != null) appId = isIOS ? settings.AdMobIosAppId : settings.AdMobAndroidAppId;
             if (!missing.Contains(googleName) && string.IsNullOrWhiteSpace(appId))
                 issues.Add($"Đã cài adapter {googleName} nhưng thiếu AdMob App ID — app sẽ crash khi mở. {SetupHint}");
         }
 
         private static void CollectConsentIssues(List<string> issues)
         {
-            bool isMaxFlowEnabled = AppLovinInternalSettings.Instance.ConsentFlowEnabled;
+            // File chưa có = mặc định (flow tắt); đọc qua Instance sẽ tự tạo file.
+            bool isMaxFlowEnabled = File.Exists(InternalSettingsPath) && AppLovinInternalSettings.Instance.ConsentFlowEnabled;
 #if ADMOB_DEPENDENCIES_INSTALLED
             if (isMaxFlowEnabled)
                 issues.Add("Terms & Privacy Policy Flow của MAX đang bật trong khi GameUp đã chạy ATT + UMP — user sẽ bị hỏi consent hai lần. " +

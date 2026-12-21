@@ -27,7 +27,7 @@ public class UnityNativeFullScreen {
 
     public interface INativeAdCallback {
         void onAdLoaded(); void onAdFailedToLoad(String error); void onAdClosed();
-        void onAdPaid(double value); void onLog(String message);
+        void onAdPaid(double value, String currency); void onLog(String message);
     }
 
     // Map được đọc/ghi từ cả thread Unity (loadAd/isAdLoaded) lẫn UI thread (callback AdLoader, showAd)
@@ -76,8 +76,9 @@ public class UnityNativeFullScreen {
                                 @Override
                                 public void onPaidEvent(com.google.android.gms.ads.AdValue adValue) {
                                     final INativeAdCallback cb = callbacksMap.get(adUnitId);
-                                    final double value = adValue.getValueMicros() * 0.000001;
-                                    if (cb != null) UnityCallbackExecutor.post(() -> cb.onAdPaid(value));
+                                    final double value = adValue.getValueMicros() / 1000000d;
+                                    final String currency = adValue.getCurrencyCode();
+                                    if (cb != null) UnityCallbackExecutor.post(() -> cb.onAdPaid(value, currency));
                                 }
                             });
                             final INativeAdCallback cb = callbacksMap.get(adUnitId);

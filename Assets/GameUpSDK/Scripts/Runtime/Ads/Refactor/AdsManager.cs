@@ -568,6 +568,7 @@ namespace GameUp.SDK
         {
             _tracker.LogAdsEventManager(AdsEvent.AdsRequest, AdsEvent.AdTypeRewardedVideo, where);
             var network = GetAvailableProvider(AdUnitType.RewardedVideo, where);
+            _tracker.LogVideoAdsRequested(AppMetricaEvent.AdTypeRewarded, where, network != null);
 
             if (network == null)
             {
@@ -578,7 +579,8 @@ namespace GameUp.SDK
                 return;
             }
 
-            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeRewardedVideo, where);
+            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeRewardedVideo, where,
+                mediation: AdsEvent.GetMediationName(network.MediationProvider));
             _tracker.RegisterPlacementLevel(where, currentLevel);
             network.RewardedAd.Show(where, onSuccess, onFail);
         }
@@ -612,6 +614,7 @@ namespace GameUp.SDK
 
             _tracker.LogAdsEventManager(AdsEvent.AdsRequest, AdsEvent.AdTypeInterstitial, where);
             var network = GetAvailableProvider(AdUnitType.Interstitial, where);
+            _tracker.LogVideoAdsRequested(AppMetricaEvent.AdTypeInterstitial, where, network != null);
 
             if (network == null)
             {
@@ -622,7 +625,8 @@ namespace GameUp.SDK
                 return;
             }
 
-            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeInterstitial, where);
+            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeInterstitial, where,
+                mediation: AdsEvent.GetMediationName(network.MediationProvider));
             _tracker.RegisterPlacementLevel(where, currentLevel);
             network.InterstitialAd.Show(where, onSuccess, onFail);
         }
@@ -674,7 +678,8 @@ namespace GameUp.SDK
                 return;
             }
 
-            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeAppOpen, where);
+            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeAppOpen, where,
+                mediation: AdsEvent.GetMediationName(network.MediationProvider));
             network.AppOpenAd.Show(where, onSuccess, onFail);
         }
 
@@ -721,7 +726,8 @@ namespace GameUp.SDK
                 return;
             }
 
-            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeBanner, where);
+            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeBanner, where,
+                mediation: AdsEvent.GetMediationName(network.MediationProvider));
             _activeBanners[where] = network;
             network.BannerAd.Show(where);
         }
@@ -777,7 +783,8 @@ namespace GameUp.SDK
                 return;
             }
 
-            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeNativeAd, where);
+            _tracker.LogAdsEventManager(AdsEvent.AdsAvailable, AdsEvent.AdTypeNativeAd, where,
+                mediation: AdsEvent.GetMediationName(network.MediationProvider));
             network.NativeFullScreenAd.Show(where, onSuccess, onFail);
         }
 

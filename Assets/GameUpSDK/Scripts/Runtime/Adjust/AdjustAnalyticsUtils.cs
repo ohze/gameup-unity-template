@@ -24,6 +24,8 @@ namespace GameUp.SDK
 #if ADJUST_DEPENDENCIES_INSTALLED && GAMEUP_MMP_ADJUST
         private static readonly HashSet<string> _missingTokenWarned = new HashSet<string>();
 
+        private static bool _hasWarnedRevenueDropped;
+
         /// <summary>User id được set trước khi SDK init xong — áp dụng ngay khi init.</summary>
         private static string _pendingCustomerUserId;
 
@@ -111,16 +113,29 @@ namespace GameUp.SDK
         /// <summary>Ad revenue; source lấy theo mạng đã phục vụ impression (một project có thể chạy nhiều mediation cùng lúc).</summary>
         public static void LogAdRevenue(AdImpressionData data)
         {
-            if (!IsInitialized || data == null || !data.Revenue.HasValue) return;
+            if (data == null || !data.HasValidRevenue) return;
+            if (!IsInitialized)
+            {
+                WarnRevenueDropped();
+                return;
+            }
 
             var adRevenue = new AdjustAdRevenue(GetAdRevenueSource(data));
             adRevenue.SetRevenue(data.Revenue.Value, data.ResolvedCurrency);
             adRevenue.AdImpressionsCount = 1;
             if (!string.IsNullOrEmpty(data.AdNetwork)) adRevenue.AdRevenueNetwork = data.AdNetwork;
             if (!string.IsNullOrEmpty(data.AdUnit)) adRevenue.AdRevenueUnit = data.AdUnit;
-            string placement = data.InstanceName ?? data.AdFormat;
-            if (!string.IsNullOrEmpty(placement)) adRevenue.AdRevenuePlacement = placement;
+            string placement = string.IsNullOrEmpty(data.InstanceName) ? data.FormatName : data.InstanceName;
+            adRevenue.AdRevenuePlacement = placement;
             Adjust.TrackAdRevenue(adRevenue);
+        }
+
+        /// <summary>Báo một lần thay vì im lặng: thiếu App Token thì Adjust không init và toàn bộ ad revenue của phiên bị mất.</summary>
+        private static void WarnRevenueDropped()
+        {
+            if (_hasWarnedRevenueDropped || Application.isEditor) return;
+            _hasWarnedRevenueDropped = true;
+            GULogger.Error(LogTag, "AdjustAnalyticsUtils: Adjust chưa init — ad revenue KHÔNG được gửi. Kiểm tra App Token (GameUp → SDK → Setup → Adjust).");
         }
 
         /// <summary>Gắn user id vào mọi request sau đó (global callback parameter) — tương đương Customer User ID của AppsFlyer.</summary>

@@ -133,11 +133,14 @@ namespace GameUp.SDK.Editor.Setup
             try
             {
                 _configIssues = GameUpConfigValidator.Validate();
+                _configIssues.AddRange(GameUpProjectHealthCheck.CollectAll(
+                    EditorUserBuildSettings.activeBuildTarget == BuildTarget.iOS, !EditorUserBuildSettings.development));
+                _configIssues.Sort((a, b) => a.Severity.CompareTo(b.Severity));
             }
             catch (System.Exception e)
             {
                 _configIssues = new List<ConfigIssue>();
-                Debug.LogError($"[GameUp.SDK] Kiểm tra tham chiếu Config lỗi: {e}");
+                Debug.LogError($"[GameUp.SDK] Kiểm tra dự án lỗi: {e}");
             }
         }
 
@@ -355,8 +358,7 @@ namespace GameUp.SDK.Editor.Setup
             if (errors == 0) return;
 
             EditorGUILayout.HelpBox(
-                $"{errors} object trong scene/prefab sẽ KHÔNG lấy được config lúc chạy. " +
-                "Xem chi tiết ở mục Tổng quan.",
+                $"{errors} lỗi cấu hình sẽ làm hỏng quảng cáo hoặc tracking trong build. Xem \"Kiểm tra dự án\" ở mục Tổng quan.",
                 MessageType.Error);
             GUILayout.Space(6);
         }
@@ -424,28 +426,25 @@ namespace GameUp.SDK.Editor.Setup
         {
             int errors = CountIssues(ConfigIssueSeverity.Error);
             int warnings = CountIssues(ConfigIssueSeverity.Warning);
+            int infos = CountIssues(ConfigIssueSeverity.Info);
 
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("Kiểm tra tham chiếu Config (scene + prefab)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField($"Kiểm tra dự án ({EditorUserBuildSettings.activeBuildTarget})", EditorStyles.boldLabel);
             if (GUILayout.Button("Quét lại", GUILayout.Width(80))) RefreshConfigIssues();
             EditorGUILayout.EndHorizontal();
 
-            if (errors == 0 && warnings == 0)
+            if (_configIssues.Count == 0)
             {
-                EditorGUILayout.HelpBox(
-                    "Mọi component của SDK trong scene đang mở và trong prefab của project đều lấy được config lúc chạy.",
-                    MessageType.Info);
+                EditorGUILayout.HelpBox("Không phát hiện vấn đề nào về config, scene, key, Firebase, MMP và Gradle.", MessageType.Info);
                 return;
             }
 
-            string summary = errors > 0
-                ? $"{errors} lỗi" + (warnings > 0 ? $", {warnings} cảnh báo" : "")
-                : $"{warnings} cảnh báo";
+            string summary = $"{errors} lỗi, {warnings} cảnh báo, {infos} cần xác nhận";
             _showConfigIssueDetails = EditorGUILayout.Foldout(_showConfigIssueDetails, summary + " — bấm để xem", true);
             if (!_showConfigIssueDetails) return;
 
             // Giới hạn chiều cao để danh sách dài không đẩy mất phần còn lại của trang.
-            _issuesScroll = EditorGUILayout.BeginScrollView(_issuesScroll, GUILayout.MaxHeight(260));
+            _issuesScroll = EditorGUILayout.BeginScrollView(_issuesScroll, GUILayout.MaxHeight(360));
             foreach (var issue in _configIssues)
             {
                 var type = issue.Severity == ConfigIssueSeverity.Error ? MessageType.Error
@@ -458,6 +457,13 @@ namespace GameUp.SDK.Editor.Setup
 
                 EditorGUILayout.BeginHorizontal();
                 GUILayout.FlexibleSpace();
+                if (issue.AutoFix != null && GUILayout.Button(issue.AutoFixLabel, GUILayout.Width(200)))
+                {
+                    issue.AutoFix();
+                    // Danh sách vừa đổi: dừng lượt vẽ này, lượt sau vẽ lại từ đầu.
+                    LoadAllData();
+                    GUIUtility.ExitGUI();
+                }
                 using (new EditorGUI.DisabledScope(issue.Target == null))
                 {
                     if (GUILayout.Button("Chọn object", GUILayout.Width(110)))

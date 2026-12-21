@@ -72,6 +72,20 @@ namespace GameUp.SDK
         [Header("AppsFlyer")] public AppsFlyerSettings appsFlyer = new AppsFlyerSettings();
         [Header("Adjust")] public AdjustSettings adjust = new AdjustSettings();
         [Header("AppMetrica")] public AppMetricaSettings appMetrica = new AppMetricaSettings();
+        [Header("Firebase — ad_impression")]
+        [Tooltip("Bật nếu AdMob của app đã LIÊN KẾT với Firebase. Khi đó Google tự log ad_impression cho ad AdMob, " +
+                 "SDK sẽ không log tay nữa để doanh thu không bị nhân đôi. MAX / LevelPlay vẫn log tay cho các mạng khác.")]
+        public bool isAdmobLinkedToFirebase;
+
+        [Header("Firebase — doanh thu IAP (in_app_purchase)")]
+        [Tooltip("SDK tự log in_app_purchase kèm giá trị trên iOS. Để BẬT với Unity IAP v5 (StoreKit 2): Firebase không tự thu được. " +
+                 "TẮT nếu game tự gọi LogAppleTransactionAsync hoặc còn dùng StoreKit 1.")]
+        public bool logIapRevenueToFirebaseIOS = true;
+
+        [Tooltip("SDK tự log in_app_purchase kèm giá trị trên Android. Chỉ BẬT khi app CHƯA liên kết Google Play với Firebase — " +
+                 "đã liên kết thì Google tự log, bật thêm là đếm đôi doanh thu.")]
+        public bool logIapRevenueToFirebaseAndroid;
+
         [Header("Firebase Remote Config — giá trị mặc định")] public RemoteConfigDefaults remoteConfig = new RemoteConfigDefaults();
 
         private static GameUpSdkConfig _instance;

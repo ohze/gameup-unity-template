@@ -7,7 +7,7 @@ extern "C" UIViewController* UnityGetGLViewController(void);
 typedef void (*Action_Unit)(const char* unitId);
 typedef void (*Action_UnitString)(const char* unitId, const char* error);
 typedef void (*Action_String)(const char* error);
-typedef void (*Action_UnitDouble)(const char* unitId, double value);
+typedef void (*Action_UnitPaid)(const char* unitId, double value, const char* currency);
 
 typedef NS_ENUM(NSInteger, AdState) { AdStateIdle, AdStateLoading, AdStateLoaded, AdStateShowing };
 
@@ -33,7 +33,7 @@ static void SendUnityLog(NSString *format, ...) {
 @property (nonatomic, assign) Action_Unit onDisplayed;
 @property (nonatomic, assign) Action_Unit onClosed;
 @property (nonatomic, assign) Action_Unit onClicked;
-@property (nonatomic, assign) Action_UnitDouble onPaid;
+@property (nonatomic, assign) Action_UnitPaid onPaid;
 + (instancetype)sharedInstance;
 - (void)loadAd:(NSString *)adUnitId;
 - (void)showAd:(BOOL)isTop;
@@ -226,7 +226,8 @@ static void SendUnityLog(NSString *format, ...) {
     NSString *unitId = self.currentUnitId;
     __weak typeof(self) weakSelf = self;
     nativeAd.paidEventHandler = ^(GADAdValue * _Nonnull value) {
-        if (weakSelf.onPaid) weakSelf.onPaid([unitId UTF8String], [value.value doubleValue] * 0.000001);
+        // GADAdValue.value đã là đơn vị tiền tệ (0.005 = $0.005), KHÔNG phải micros như Android.
+        if (weakSelf.onPaid) weakSelf.onPaid([unitId UTF8String], [value.value doubleValue], [value.currencyCode UTF8String]);
     };
     if (self.onLoaded) self.onLoaded([unitId UTF8String]);
 }
@@ -251,7 +252,7 @@ static void SendUnityLog(NSString *format, ...) {
 
 extern "C" {
     void NativeBanner_SetCtaRate(int rate) { g_ctaClickRate = MAX(0, MIN(100, rate)); }
-    void NativeBanner_SetCallbacks(Action_Unit onLoaded, Action_UnitString onFailed, Action_Unit onDisplayed, Action_Unit onClosed, Action_Unit onClicked, Action_UnitDouble onPaid, Action_String onLog) {
+    void NativeBanner_SetCallbacks(Action_Unit onLoaded, Action_UnitString onFailed, Action_Unit onDisplayed, Action_Unit onClosed, Action_Unit onClicked, Action_UnitPaid onPaid, Action_String onLog) {
         NativeBannerManager *mgr = [NativeBannerManager sharedInstance];
         mgr.onLoaded = onLoaded; mgr.onFailed = onFailed; mgr.onDisplayed = onDisplayed;
         mgr.onClosed = onClosed; mgr.onClicked = onClicked; mgr.onPaid = onPaid;

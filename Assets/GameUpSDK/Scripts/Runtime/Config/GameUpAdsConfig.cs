@@ -127,6 +127,11 @@ namespace GameUp.SDK
         [Tooltip("Màu nền banner. MAX yêu cầu nền đục để banner hoạt động đầy đủ; alpha = 0 thì không đặt nền.")]
         public Color bannerBackgroundColor = Color.black;
 
+        [Header("IAP")]
+        [Tooltip("Gửi lượt mua thẳng cho AppLovin. Chỉ bật khi chạy campaign AppLovin mà MMP KHÔNG chuyển event mua sang AppLovin; " +
+                 "bật cả hai là đếm đôi doanh thu.")]
+        public bool trackPurchasesToAppLovin;
+
         public AdUnitConfigSet units = new AdUnitConfigSet();
     }
 

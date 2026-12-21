@@ -80,6 +80,7 @@ namespace GameUp.SDK
 
         private void Awake()
         {
+            GULogger.MinLevel = LogLevel.Verbose;
             AdsEvent.CaptureAdSource = true;
             AdsEvent.OnImpressionDataReady += OnImpression;
         }
@@ -205,7 +206,6 @@ namespace GameUp.SDK
             AddLog($"IMPRESSION {data.AdFormat}: {source} (qua {ProviderName(data.Mediation)})", Tone.Impression);
         }
 
-        /// <summary>AdFormat mỗi mediation ghi một kiểu ("Rewarded_High", "rewarded_video", "INTER"…).</summary>
         private static bool TryParseFormat(string adFormat, out AdUnitType type)
         {
             string value = (adFormat ?? string.Empty).ToLowerInvariant();
@@ -214,8 +214,8 @@ namespace GameUp.SDK
             else if (value.StartsWith("native")) type = AdUnitType.NativeAd;
             else if (value.StartsWith("inter")) type = AdUnitType.Interstitial;
             else if (value.StartsWith("reward")) type = AdUnitType.RewardedVideo;
-            else if (value.StartsWith("appopen")) type = AdUnitType.AppOpen;
-            else if (!value.StartsWith("banner")) return false;
+            else if (value.StartsWith("app_open") || value.StartsWith("appopen")) type = AdUnitType.AppOpen;
+            else if (!value.StartsWith("banner") && !value.StartsWith("mrec")) return false;
             return true;
         }
 

@@ -7,7 +7,7 @@ extern "C" UIViewController* UnityGetGLViewController(void);
 typedef void (*Action_Loaded)(const char* unitId);
 typedef void (*Action_Failed)(const char* unitId, const char* error);
 typedef void (*Action_Closed)(const char* unitId);
-typedef void (*Action_Paid)(const char* unitId, double value);
+typedef void (*Action_Paid)(const char* unitId, double value, const char* currency);
 typedef void (*Action_Log)(const char* unitId, const char* message);
 
 // Each format owns its rate; NativeAdConfigBridge updates both setters.
@@ -285,7 +285,8 @@ static int g_ctaClickRate = 100;
     self.loadedAds[unitId] = nativeAd;
     
     nativeAd.paidEventHandler = ^(GADAdValue * _Nonnull value) {
-        if (self.onPaidDelegate) self.onPaidDelegate([unitId UTF8String], [value.value doubleValue] * 0.000001);
+        // GADAdValue.value đã là đơn vị tiền tệ (0.005 = $0.005), KHÔNG phải micros như Android.
+        if (self.onPaidDelegate) self.onPaidDelegate([unitId UTF8String], [value.value doubleValue], [value.currencyCode UTF8String]);
     };
     if (self.onLoadedDelegate) self.onLoadedDelegate([unitId UTF8String]);
 }
@@ -323,5 +324,7 @@ extern "C" {
     
     bool _iosIsNativeAdReady(const char* adUnitId) { return [[NativeFullScreenManager sharedInstance] isAdReady:[NSString stringWithUTF8String:adUnitId]]; }
     void _iosShowNativeAd(const char* adUnitId) { [[NativeFullScreenManager sharedInstance] showAd:[NSString stringWithUTF8String:adUnitId]]; }
-    void _iosHideNativeAd() { [[NativeFullScreenManager sharedInstance] hideAd]; }
+    // closeTapped chứ không phải hideAd: phải báo onClosed về Unity như Android, nếu không onSuccess
+    // không được gọi và capping kẹt ở trạng thái pause.
+    void _iosHideNativeAd() { [[NativeFullScreenManager sharedInstance] closeTapped]; }
 }

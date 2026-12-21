@@ -1,7 +1,10 @@
 #if MAXSDK_DEPENDENCIES_INSTALLED
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace GameUp.SDK.Tests
 {
@@ -71,11 +74,33 @@ namespace GameUp.SDK.Tests
         }
 
         [Test]
+        public void Load_ListenerThrows_StillSendsRequest()
+        {
+            _ad.OnAdRequested += _ => throw new InvalidOperationException("analytics broken");
+            LogAssert.Expect(LogType.Error, new Regex("analytics broken"));
+            LogAssert.Expect(LogType.Exception, new Regex("analytics broken"));
+
+            _ad.Load(Where);
+
+            CollectionAssert.AreEqual(new[] { UnitId }, _ad.Loads);
+        }
+
+        [Test]
         public void Load_WhileInFlight_SendsOneRequest()
         {
             _ad.Load(Where);
             _ad.Load(Where);
             Assert.AreEqual(1, _ad.Loads.Count);
+        }
+
+        [Test]
+        public void Load_RaisesRequestedOncePerRequest()
+        {
+            var requested = new List<string>();
+            _ad.OnAdRequested += requested.Add;
+            _ad.Load(Where);
+            _ad.Load(Where);
+            CollectionAssert.AreEqual(new[] { Where }, requested);
         }
 
         [Test]

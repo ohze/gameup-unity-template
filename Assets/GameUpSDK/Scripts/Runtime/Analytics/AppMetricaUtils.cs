@@ -57,7 +57,7 @@ namespace GameUp.SDK
                 return;
             }
 
-            if (data == null || !data.Revenue.HasValue)
+            if (data == null || !data.HasValidRevenue)
             {
                 DebugLogSkip("LogAdRevenue", AppMetricaEvent.AfAdRevenue, "missing revenue");
                 return;
@@ -69,15 +69,10 @@ namespace GameUp.SDK
                 return;
             }
 
-            var adRevenue = new AdRevenue(data.Revenue.Value, data.ResolvedCurrency)
-            {
-                AdNetwork = data.AdNetwork,
-                AdUnitId = data.AdUnit,
-                AdPlacementName = data.InstanceName,
-                AdType = MapAdType(data.AdFormat)
-            };
-            AppMetrica.ReportAdRevenue(adRevenue);
-            DebugLogSent("ReportAdRevenue", $"{data.Revenue.Value} {data.ResolvedCurrency}", $"network={data.AdNetwork}");
+            if (IsAutoCollected(data.Mediation))
+                DebugLogSkip("ReportAdRevenue", $"{data.Mediation}", "AppMetrica đã tự thu — gửi tay sẽ nhân đôi doanh thu");
+            else
+                ReportAdRevenue(data);
 
             var eventParams = BuildAfAdRevenueParams(data);
             if (eventParams != null && eventParams.Count > 0)
@@ -204,22 +199,50 @@ namespace GameUp.SDK
                 [AppMetricaEvent.ParamAfCurrency] = data.ResolvedCurrency
             };
             if (!string.IsNullOrEmpty(data.AdUnit)) p[AppMetricaEvent.ParamAdUnit] = data.AdUnit;
-            if (!string.IsNullOrEmpty(data.AdFormat)) p["ad_format"] = data.AdFormat;
+            p["ad_format"] = data.FormatName;
             if (!string.IsNullOrEmpty(data.InstanceName)) p["ad_placement"] = data.InstanceName;
             return p;
         }
 
-        private static AdType? MapAdType(string adFormat)
+        private static void ReportAdRevenue(AdImpressionData data)
         {
-            if (string.IsNullOrEmpty(adFormat)) return null;
-            var f = adFormat.Trim().ToLowerInvariant();
-            if (f.Contains("banner")) return AdType.Banner;
-            if (f.Contains("inter")) return AdType.Interstitial;
-            if (f.Contains("reward")) return AdType.Rewarded;
-            if (f.Contains("app_open") || f.Contains("appopen")) return AdType.AppOpen;
-            if (f.Contains("native")) return AdType.Native;
-            if (f.Contains("mrec")) return AdType.Mrec;
-            return AdType.Other;
+            AppMetrica.ReportAdRevenue(new AdRevenue(data.Revenue.Value, data.ResolvedCurrency)
+            {
+                AdNetwork = data.AdNetwork,
+                AdUnitId = data.AdUnit,
+                AdPlacementName = data.InstanceName,
+                AdType = MapAdType(data.FormatName)
+            });
+            DebugLogSent("ReportAdRevenue", $"{data.Revenue.Value} {data.ResolvedCurrency}", $"network={data.AdNetwork}");
+        }
+
+        /// <summary>
+        /// Plugin AppMetrica tự bật module thu ad revenue khi thấy MaxSdk / LevelPlay trong project (AppMetrica → Settings,
+        /// mặc định Auto) và khai báo bằng các define dưới đây.
+        /// </summary>
+        private static bool IsAutoCollected(MediationProvider mediation)
+        {
+#if APPMETRICA_FEATURES_ADREVENUE_APPLOVIN_V8
+            if (mediation == MediationProvider.Max) return true;
+#endif
+#if APPMETRICA_FEATURES_ADREVENUE_IRONSOURCE_V8 || APPMETRICA_FEATURES_ADREVENUE_IRONSOURCE_V9
+            if (mediation == MediationProvider.IronSource) return true;
+#endif
+            return false;
+        }
+
+        private static AdType MapAdType(string formatName)
+        {
+            return formatName switch
+            {
+                AdFormatName.Banner => AdType.Banner,
+                AdFormatName.MRec => AdType.Mrec,
+                AdFormatName.Interstitial => AdType.Interstitial,
+                AdFormatName.Rewarded => AdType.Rewarded,
+                AdFormatName.AppOpen => AdType.AppOpen,
+                AdFormatName.Native => AdType.Native,
+                _ => AdType.Other,
+            };
         }
 #endif
 

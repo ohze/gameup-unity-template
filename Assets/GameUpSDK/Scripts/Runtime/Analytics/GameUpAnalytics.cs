@@ -1,4 +1,5 @@
 using GameUp.Core;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -366,86 +367,138 @@ namespace GameUp.SDK
             LogMmp(AnalyticsEvent.AfCompleteRegistration, p.Count > 0 ? p : null);
         }
 
-        /// <summary> af_purchase; <paramref name="level"/> — level đang chơi khi mua (Firebase/AppsFlyer/Facebook params). </summary>
+        /// <summary>
+        /// Một lượt mua thành công: af_purchase (AppsFlyer / Adjust / Firebase / AppMetrica), in_app_purchase có giá trị (Firebase, xem
+        /// <see cref="ShouldLogPurchaseRevenueToFirebase"/>), Revenue (AppMetrica) và Purchase (Facebook). Mỗi nơi nhận chạy độc lập.
+        /// </summary>
+        /// <param name="purchasePrice">Số thập phân dùng dấu chấm ("1.99"), KHÔNG phải chuỗi giá đã localize ("1,99 €").</param>
+        /// <param name="level">Level đang chơi khi mua (Firebase / AppsFlyer / Facebook params).</param>
+        /// <param name="receipt">Receipt gốc của Unity IAP; chỉ dùng để AppLovin xác thực khi bật gửi IAP thẳng cho AppLovin.</param>
         public static void LogPurchase(string currencyCode, int quantity, string contentId, string purchasePrice, string orderId,
-            string registrationMethod = null, string customerUserId = null, int? level = null)
+            string registrationMethod = null, string customerUserId = null, int? level = null, string receipt = null)
         {
-            string normalizedCurrency = string.IsNullOrWhiteSpace(currencyCode) ? "USD" : currencyCode;
-            double revenueAmount = 0d;
+            string currency = string.IsNullOrWhiteSpace(currencyCode) ? "USD" : currencyCode.Trim().ToUpperInvariant();
             bool hasRevenue = double.TryParse(
                 purchasePrice,
                 NumberStyles.Float | NumberStyles.AllowThousands,
                 CultureInfo.InvariantCulture,
-                out revenueAmount);
+                out double revenue);
+            string revenueText = revenue.ToString(CultureInfo.InvariantCulture);
+            if (!hasRevenue)
+                GULogger.Warning("GameUp", $"LogPurchase: giá '{purchasePrice}' của '{contentId}' không phải số — doanh thu lượt mua này gửi đi là 0.");
 
             var afParams = new Dictionary<string, string>
             {
-                ["af_currency"] = normalizedCurrency,
+                ["af_currency"] = currency,
                 [AnalyticsEvent.ParamAfQuantity] = quantity.ToString(),
                 [AnalyticsEvent.ParamAfContentId] = contentId ?? "",
                 [AnalyticsEvent.ParamAfOrderId] = orderId ?? "",
-                ["af_revenue"] = hasRevenue ? revenueAmount.ToString(CultureInfo.InvariantCulture) : "0"
+                ["af_revenue"] = revenueText
             };
-            if (!string.IsNullOrEmpty(registrationMethod)) afParams[AnalyticsEvent.ParamAfRegistrationMethod] = registrationMethod;
-            if (!string.IsNullOrEmpty(customerUserId)) afParams[AnalyticsEvent.ParamAfCustomerUserId] = customerUserId;
-            if (level.HasValue) afParams[AnalyticsEvent.ParamLevel] = level.Value.ToString();
-            if (!AppsFlyerUtils.ShouldSkipManualPurchaseRevenueEvent())
-            {
-                AppsFlyerUtils.LogEvents(AnalyticsEvent.AfPurchase, afParams);
-            }
-            else
-            {
-                Debug.Log("[GameUpAnalytics] Skip manual af_purchase for iOS because ROI360 Purchase Connector is enabled.");
-            }
-            AdjustAnalyticsUtils.LogPurchase(AnalyticsEvent.AfPurchase, hasRevenue ? revenueAmount : 0d, normalizedCurrency,
-                orderId, contentId, afParams);
+            AddOptionalPurchaseParams(afParams, registrationMethod, customerUserId, level);
 
             var firebaseParams = new Dictionary<string, string>
             {
-                [AnalyticsEvent.ParamAfCurrencyCode] = normalizedCurrency,
+                [AnalyticsEvent.ParamAfCurrencyCode] = currency,
                 [AnalyticsEvent.ParamAfQuantity] = quantity.ToString(),
                 [AnalyticsEvent.ParamAfContentId] = contentId ?? "",
-                [AnalyticsEvent.ParamAfPurchasePrice] = hasRevenue ? revenueAmount.ToString(CultureInfo.InvariantCulture) : purchasePrice ?? "",
+                [AnalyticsEvent.ParamAfPurchasePrice] = hasRevenue ? revenueText : purchasePrice ?? "",
                 [AnalyticsEvent.ParamAfOrderId] = orderId ?? ""
             };
-            if (!string.IsNullOrEmpty(registrationMethod)) firebaseParams[AnalyticsEvent.ParamAfRegistrationMethod] = registrationMethod;
-            if (!string.IsNullOrEmpty(customerUserId)) firebaseParams[AnalyticsEvent.ParamAfCustomerUserId] = customerUserId;
-            if (level.HasValue) firebaseParams[AnalyticsEvent.ParamLevel] = level.Value.ToString();
-            LogFirebaseParams(AnalyticsEvent.AfPurchase, firebaseParams);
-            AppMetricaUtils.LogAfPurchaseEvent(afParams);
-            AppMetricaUtils.LogPurchaseRevenue(normalizedCurrency, quantity, contentId, purchasePrice, orderId, level);
+            AddOptionalPurchaseParams(firebaseParams, registrationMethod, customerUserId, level);
 
+            SendSafely(() => LogPurchaseToAppsFlyer(afParams), "IAP → AppsFlyer");
+            SendSafely(() => AdjustAnalyticsUtils.LogPurchase(AnalyticsEvent.AfPurchase, revenue, currency, orderId, contentId, afParams), "IAP → Adjust");
+            SendSafely(() => LogFirebaseParams(AnalyticsEvent.AfPurchase, firebaseParams), "IAP → Firebase");
+            if (revenue > 0d)
+                SendSafely(() => LogPurchaseRevenueToFirebase(revenue, currency, quantity, contentId, orderId), "IAP revenue → Firebase");
+            SendSafely(() => AppMetricaUtils.LogAfPurchaseEvent(afParams), "IAP → AppMetrica");
+            SendSafely(() => AppMetricaUtils.LogPurchaseRevenue(currency, quantity, contentId, purchasePrice, orderId, level), "IAP revenue → AppMetrica");
+            if (hasRevenue)
+                SendSafely(() => LogPurchaseToFacebook(revenue, currency, quantity, contentId, orderId, customerUserId, level), "IAP → Facebook");
+            SendSafely(() => AppLovinPurchaseTracker.Track(revenue, currency, contentId, orderId, receipt), "IAP → AppLovin");
+
+            GULogger.Log("GameUp", $"IAP: {revenueText} {currency} | {contentId} | x{quantity} | order={orderId}");
+        }
+
+        private static void AddOptionalPurchaseParams(Dictionary<string, string> target, string registrationMethod, string customerUserId, int? level)
+        {
+            if (!string.IsNullOrEmpty(registrationMethod)) target[AnalyticsEvent.ParamAfRegistrationMethod] = registrationMethod;
+            if (!string.IsNullOrEmpty(customerUserId)) target[AnalyticsEvent.ParamAfCustomerUserId] = customerUserId;
+            if (level.HasValue) target[AnalyticsEvent.ParamLevel] = level.Value.ToString();
+        }
+
+        private static void LogPurchaseToAppsFlyer(Dictionary<string, string> afParams)
+        {
+            if (AppsFlyerUtils.ShouldSkipManualPurchaseRevenueEvent())
+            {
+                GULogger.Log("GameUp", "Bỏ qua af_purchase gửi tay trên iOS: ROI360 Purchase Connector đã tự log.");
+                return;
+            }
+            AppsFlyerUtils.LogEvents(AnalyticsEvent.AfPurchase, afParams);
+        }
+
+        /// <summary>
+        /// Android: Google tự log <c>in_app_purchase</c> khi Firebase liên kết Google Play. iOS: Unity IAP v5 dùng StoreKit 2,
+        /// Firebase KHÔNG tự thu được. Vì vậy mặc định chỉ iOS log tay; hai nơi cùng log là đếm đôi doanh thu.
+        /// </summary>
+        public static bool ShouldLogPurchaseRevenueToFirebase(bool isIOS, GameUpSdkConfig config)
+        {
+            if (config == null) return isIOS;
+            return isIOS ? config.logIapRevenueToFirebaseIOS : config.logIapRevenueToFirebaseAndroid;
+        }
+
+        private static void LogPurchaseRevenueToFirebase(double revenue, string currency, int quantity, string productId, string orderId)
+        {
+#if FIREBASE_DEPENDENCIES_INSTALLED
+            if (!ShouldLogPurchaseRevenueToFirebase(Application.platform == RuntimePlatform.IPhonePlayer, GameUpSdkConfig.Instance)) return;
+            FirebaseUtils.RunWhenReady(() => FirebaseUtils.LogEvent(AnalyticsEvent.InAppPurchase, new[]
+            {
+                new Parameter(AnalyticsEvent.ParamValue, revenue),
+                new Parameter(AnalyticsEvent.ParamCurrency, currency),
+                new Parameter(AnalyticsEvent.ParamQuantity, (long)quantity),
+                new Parameter(AnalyticsEvent.ParamProductId, productId ?? ""),
+                new Parameter(AnalyticsEvent.ParamTransactionId, orderId ?? "")
+            }));
+#endif
+        }
+
+        private static void LogPurchaseToFacebook(double revenue, string currency, int quantity, string contentId, string orderId,
+            string customerUserId, int? level)
+        {
 #if FACEBOOK_DEPENDENCIES_INSTALLED && !UNITY_EDITOR && (UNITY_ANDROID || UNITY_IOS)
             if (!FacebookSdkBootstrap.IsInitialized)
                 FacebookSdkBootstrap.TryInitialize();
 
-            if (FB.IsInitialized &&
-                decimal.TryParse(
-                    hasRevenue ? revenueAmount.ToString(CultureInfo.InvariantCulture) : purchasePrice,
-                    NumberStyles.Float | NumberStyles.AllowThousands,
-                    CultureInfo.InvariantCulture,
-                    out var purchaseAmount))
+            if (!FB.IsInitialized)
             {
-                var fbParams = new Dictionary<string, object>
-                {
-                    [AnalyticsEvent.ParamAfContentId] = contentId ?? "",
-                    [AnalyticsEvent.ParamAfOrderId] = orderId ?? "",
-                    [AnalyticsEvent.ParamAfQuantity] = quantity.ToString()
-                };
-
-                if (!string.IsNullOrEmpty(customerUserId))
-                    fbParams[AnalyticsEvent.ParamAfCustomerUserId] = customerUserId;
-
-                if (level.HasValue)
-                    fbParams[AnalyticsEvent.ParamLevel] = level.Value.ToString();
-
-                FB.LogPurchase(purchaseAmount, normalizedCurrency, fbParams);
+                GULogger.Warning("GameUp", $"Bỏ qua FB.LogPurchase '{contentId}': Facebook SDK chưa init.");
+                return;
             }
-            else
+
+            var fbParams = new Dictionary<string, object>
             {
-                Debug.LogWarning($"[GameUpAnalytics] Skip FB.LogPurchase - invalid price '{purchasePrice}' or Facebook SDK not initialized.");
-            }
+                [AnalyticsEvent.ParamAfContentId] = contentId ?? "",
+                [AnalyticsEvent.ParamAfOrderId] = orderId ?? "",
+                [AnalyticsEvent.ParamAfQuantity] = quantity.ToString()
+            };
+            if (!string.IsNullOrEmpty(customerUserId)) fbParams[AnalyticsEvent.ParamAfCustomerUserId] = customerUserId;
+            if (level.HasValue) fbParams[AnalyticsEvent.ParamLevel] = level.Value.ToString();
+            FB.LogPurchase((decimal)revenue, currency, fbParams);
 #endif
+        }
+
+        /// <summary>Một SDK ném lỗi không được làm các SDK còn lại mất doanh thu.</summary>
+        internal static void SendSafely(Action send, string target)
+        {
+            try
+            {
+                send();
+            }
+            catch (Exception e)
+            {
+                GULogger.Exception(e, $"GameUp {target}");
+            }
         }
 
         /// <summary>
@@ -504,44 +557,67 @@ namespace GameUp.SDK
         /// <summary>
         /// Logs ad_impression to Firebase for Ad Revenue Measurement (ARM).
         /// Also logs ad revenue to the MMP (AppsFlyer LogAdRevenue / Adjust TrackAdRevenue).
+        /// Mỗi nơi nhận chạy độc lập: một SDK ném lỗi không làm các SDK còn lại mất impression.
         /// </summary>
         public static void LogAdImpression(AdImpressionData data)
         {
-            if (data == null || !data.Revenue.HasValue) return;
+            if (data == null || !data.HasValidRevenue) return;
 
-            double revenue = data.Revenue.Value;
-            string adNetwork = data.AdNetwork ?? "unknown";
-            string currency = data.ResolvedCurrency;
+            SendSafely(() => LogAdImpressionToFirebase(data), "ad revenue → Firebase");
+            SendSafely(() => LogAdRevenueToAppsFlyer(data), "ad revenue → AppsFlyer");
+            SendSafely(() => AdjustAnalyticsUtils.LogAdRevenue(data), "ad revenue → Adjust");
+            SendSafely(() => AppMetricaUtils.LogAdRevenue(data), "ad revenue → AppMetrica");
+            GULogger.Log("GameUp", $"Ad impression: {data.Revenue.Value.ToString("0.########", CultureInfo.InvariantCulture)} {data.ResolvedCurrency} | {data.FormatName} | {data.AdNetwork} | {data.InstanceName}");
+        }
+
+        /// <summary>
+        /// false khi project đã liên kết AdMob ↔ Firebase: Google tự log <c>ad_impression</c> cho ad do AdMob phục vụ,
+        /// log tay thêm sẽ nhân đôi doanh thu (tROAS trên Google Ads học sai giá trị).
+        /// </summary>
+        public static bool ShouldLogImpressionToFirebase(AdImpressionData data, bool isAdmobLinkedToFirebase)
+        {
+            return !isAdmobLinkedToFirebase || !data.IsServedByAdmob;
+        }
+
+        private static void LogAdImpressionToFirebase(AdImpressionData data)
+        {
+#if FIREBASE_DEPENDENCIES_INSTALLED
+            var config = GameUpSdkConfig.Instance;
+            if (!ShouldLogImpressionToFirebase(data, config != null && config.isAdmobLinkedToFirebase)) return;
+            FirebaseUtils.RunWhenReady(() => FirebaseUtils.LogEvent(FirebaseAnalytics.EventAdImpression, BuildImpressionParameters(data)));
+#endif
+        }
 
 #if FIREBASE_DEPENDENCIES_INSTALLED
-            var parameters = new Parameter[]
+        private static Parameter[] BuildImpressionParameters(AdImpressionData data)
+        {
+            return new[]
             {
                 new Parameter(FirebaseAnalytics.ParameterAdPlatform, GetFirebaseAdPlatform(data.Mediation)),
-                new Parameter(FirebaseAnalytics.ParameterAdSource, adNetwork),
+                new Parameter(FirebaseAnalytics.ParameterAdSource, data.AdNetwork ?? "unknown"),
                 new Parameter(FirebaseAnalytics.ParameterAdUnitName, data.AdUnit ?? ""),
-                new Parameter(FirebaseAnalytics.ParameterAdFormat, data.InstanceName ?? data.AdFormat ?? ""),
-                new Parameter(FirebaseAnalytics.ParameterCurrency, currency),
-                new Parameter(FirebaseAnalytics.ParameterValue, revenue)
+                new Parameter(FirebaseAnalytics.ParameterAdFormat, data.FormatName),
+                new Parameter(AdsEvent.ParamPlacement, data.InstanceName ?? ""),
+                new Parameter(FirebaseAnalytics.ParameterCurrency, data.ResolvedCurrency),
+                new Parameter(FirebaseAnalytics.ParameterValue, data.Revenue.Value)
             };
-            FirebaseUtils.LogEvent(FirebaseAnalytics.EventAdImpression, parameters);
+        }
 #endif
 
+        private static void LogAdRevenueToAppsFlyer(AdImpressionData data)
+        {
 #if APPSFLYER_DEPENDENCIES_INSTALLED && !GAMEUP_MMP_ADJUST
             var adRevenueData = new AFAdRevenueData(
-                adNetwork,
+                data.AdNetwork ?? "unknown",
                 GetAppsFlyerMediationNetwork(data),
-                currency,
-                revenue);
-            var adRevenueParams = new Dictionary<string, string>();
+                data.ResolvedCurrency,
+                data.Revenue.Value);
+            var adRevenueParams = new Dictionary<string, string> { [AdRevenueScheme.AD_TYPE] = data.FormatName };
             if (!string.IsNullOrEmpty(data.AdUnit)) adRevenueParams[AdRevenueScheme.AD_UNIT] = data.AdUnit;
-            if (!string.IsNullOrEmpty(data.AdFormat)) adRevenueParams[AdRevenueScheme.AD_TYPE] = data.AdFormat;
             if (!string.IsNullOrEmpty(data.InstanceName)) adRevenueParams[AdRevenueScheme.PLACEMENT] = data.InstanceName;
 
-            AppsFlyerUtils.LogAdRevenue(adRevenueData, adRevenueParams.Count > 0 ? adRevenueParams : null);
+            AppsFlyerUtils.LogAdRevenue(adRevenueData, adRevenueParams);
 #endif
-            AdjustAnalyticsUtils.LogAdRevenue(data);
-            AppMetricaUtils.LogAdRevenue(data);
-            Debug.Log($"[GameUpAnalytics] Logged Ad Revenue: {revenue} {currency}, network: {adNetwork}");
         }
     }
 }
