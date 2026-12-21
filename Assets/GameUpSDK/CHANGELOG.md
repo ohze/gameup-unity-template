@@ -8,6 +8,8 @@ Tất cả thay đổi đáng chú ý của **GameUp SDK** (`com.ohze.gameup.sdk
 
 ### Added
 
+- **Cài MAX một nút**: `GameUp → SDK → Cài AppLovin MAX + adapter mặc định` (hoặc nút trong tab MAX Mediation) cài plugin rồi tự cài 8 adapter mặc định khớp native SDK với AdMob. "Cài tất cả" ở tab Dependencies khi tick MAX cũng tự cài đủ bộ này.
+- Bản test quảng cáo: tự ký bằng key debug khi chưa nhập mật khẩu keystore, in GAID của máy ra log, cảnh báo khi MAX chưa khai Test Devices (MAX không có ID mẫu nên sẽ ra quảng cáo thật).
 - **Cập nhật SDK quảng cáo bằng một nút** (`GameUp → SDK → Update Ad SDKs (AdMob + MAX + adapters)`): tải đủ Google Mobile Ads, plugin MAX và mọi adapter đang có theo đúng cặp phiên bản tương thích rồi mới import; tải thiếu file nào thì không đổi gì trong project. Dọn luôn file cũ mà bản mới đổi tên. Bản GMA mới hơn nhưng chưa dùng được thì hiện kèm lý do.
 - **Bản test quảng cáo** (`GameUp → SDK → Bản test quảng cáo`): build APK chỉ có SDK + `AdsExample` với ID mẫu của Google, IL2CPP + ARM64 như bản phát hành; build xong trả lại nguyên config và setting của project.
 - **AppLovin — gửi thẳng event IAP** (`MaxAdsSettings.trackPurchasesToAppLovin`, mặc định tắt): chỉ bật khi MMP chưa gửi purchase cho AppLovin, bật cả hai sẽ đếm đôi. `GameUpAnalytics.LogPurchase` có thêm tham số tuỳ chọn `receipt`.
@@ -50,6 +52,7 @@ Tất cả thay đổi đáng chú ý của **GameUp SDK** (`com.ohze.gameup.sdk
 
 ### Fixed
 
+- Bản test quảng cáo không còn để lại App ID mẫu của Google trong `GoogleMobileAdsPlugin.androidlib/AndroidManifest.xml`, build id Crashlytics và các file `mainTemplate.gradle.backupN`; thư mục `TestBuild` tự bỏ qua khỏi git. Build được cả khi đang mở scene Untitled.
 - MAX: SDK key trống/sai không còn bị log là "Initialized" — báo lỗi rõ khi server AppLovin chưa trả cấu hình.
 - **Build Android / iOS hỏng khi project có cả GameAnalytics và MAX** (`CS0246: MaxSdkBase`): `GameAnalyticsSDK.asmdef` do installer sinh ra thiếu tham chiếu MAX / LevelPlay. Asmdef cũ được tự nâng cấp khi mở project.
 - **Build Android hỏng trên Unity 6.3 khi có AppsFlyer** (`Namespace 'com.appsflyer' is used in multiple modules`): SDK tự thêm `android.uniquePackageNames=false` vào Gradle project lúc build.

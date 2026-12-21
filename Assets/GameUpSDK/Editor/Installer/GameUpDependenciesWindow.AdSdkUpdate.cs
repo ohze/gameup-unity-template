@@ -35,6 +35,25 @@ namespace GameUp.SDK.Installer
             GetWindow<GameUpDependenciesWindow>().StartAdSdkUpdate(includeMax: true);
         }
 
+        [MenuItem("GameUp/SDK/Cài AppLovin MAX + adapter mặc định")]
+        private static void MenuInstallMax()
+        {
+            ShowWindow();
+            GetWindow<GameUpDependenciesWindow>().StartMaxInstall();
+        }
+
+        /// <summary>Cài plugin MAX (nếu thiếu) rồi toàn bộ adapter mặc định, không cần bấm thêm bước nào.</summary>
+        private void StartMaxInstall()
+        {
+            if (IsInstallOrDownloadBusy()) return;
+
+            RefreshStatus();
+            var plugin = FindPackageByAssembly(MaxAssemblyName);
+            var packages = new List<PackageDef>();
+            if (!plugin.IsInstalled) packages.Add(plugin);
+            ImportThenApplyMaxAdapters(packages, applyMaxAdapters: true);
+        }
+
         private void DrawAdSdkUpdateCard()
         {
             bool isGmaInstalled = _installedGmaVersion != null;
@@ -124,7 +143,12 @@ namespace GameUp.SDK.Installer
             foreach (var adapter in adapters) _adapterCleanReinstall.Add(adapter);
             packages.AddRange(adapters);
 
-            SessionState.SetBool(SessionKeyApplyMaxAdapters, includeMax && _maxPluginVersion != null);
+            ImportThenApplyMaxAdapters(packages, includeMax && _maxPluginVersion != null);
+        }
+
+        private void ImportThenApplyMaxAdapters(List<PackageDef> packages, bool applyMaxAdapters)
+        {
+            SessionState.SetBool(SessionKeyApplyMaxAdapters, applyMaxAdapters);
             if (packages.Count == 0)
             {
                 s_plannedGmaVersion = null;

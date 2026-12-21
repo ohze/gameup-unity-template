@@ -2921,6 +2921,9 @@ namespace GameUp.SDK.Installer
             // Không có file nào được dispatch → không có callback nào để chờ.
             if (dispatched == 0)
                 pkg.IsInstalling = false;
+            // Cài mới MAX bằng nút nào cũng kèm bộ adapter mặc định; cập nhật plugin thì giữ nguyên mạng dev đã chủ động gỡ.
+            else if (pkg.AssemblyName == MaxAssemblyName && _maxPluginVersion == null)
+                SessionState.SetBool(SessionKeyApplyMaxAdapters, true);
 
             AssetDatabase.Refresh();
             Repaint();

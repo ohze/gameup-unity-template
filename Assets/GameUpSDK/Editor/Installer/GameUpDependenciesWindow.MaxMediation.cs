@@ -212,8 +212,14 @@ namespace GameUp.SDK.Installer
                 EditorGUILayout.HelpBox(
                     plugin.IsInstalled
                         ? "Plugin MAX đang cài qua Package Manager — cập nhật bằng AppLovin Integration Manager."
-                        : "Chưa cài plugin AppLovin MAX. Tick AppLovin MAX ở bước 1 tab Dependencies rồi bấm \"Cài tất cả\".",
+                        : "Chưa cài plugin AppLovin MAX.",
                     plugin.IsInstalled ? MessageType.Info : MessageType.Warning);
+                if (plugin.IsInstalled) return;
+
+                EditorGUI.BeginDisabledGroup(IsInstallOrDownloadBusy());
+                if (GUILayout.Button("⬇  Cài plugin MAX + toàn bộ adapter mặc định", GUILayout.Height(30)))
+                    RunAfterGui(StartMaxInstall);
+                EditorGUI.EndDisabledGroup();
                 return;
             }
 
