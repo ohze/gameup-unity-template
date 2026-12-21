@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: AppLovinSettings
   m_EditorClassIdentifier: MaxSdk.Scripts.IntegrationManager.Editor::AppLovinSettings
   qualityServiceEnabled: 1
-  sdkKey: cpdbN2dRWhxP7_8CNOBUDtinALQLykDzzhBF2EGuLk3NqFTRkxPbFcHfeL_xSSAcqVg2OskQNC9qRNtBVVUIKE
+  sdkKey: 
   customGradleVersionUrl: 
   customGradleToolsVersion: 
   adMobAndroidAppId: ca-app-pub-3940256099942544~3347511713

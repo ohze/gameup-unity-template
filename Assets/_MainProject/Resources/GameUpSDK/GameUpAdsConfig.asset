@@ -127,7 +127,7 @@ MonoBehaviour:
       position: 1
       backgroundColor: {r: 1, g: 1, b: 1, a: 1}
   max:
-    sdkKey: cpdbN2dRWhxP7_8CNOBUDtinALQLykDzzhBF2EGuLk3NqFTRkxPbFcHfeL_xSSAcqVg2OskQNC9qRNtBVVUIKE
+    sdkKey: 
     showMediationDebugger: 0
     units:
       banner:
