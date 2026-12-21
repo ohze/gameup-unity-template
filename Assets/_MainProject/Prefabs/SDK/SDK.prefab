@@ -69,7 +69,7 @@ MonoBehaviour:
   level_start_show_rate_app: 5
   no_internet_popup_enable: 1
   enable_banner: 1
-  native_cta_click_rate: 0.3
+  native_cta_click_rate: 0
   remoteConfigExtraData: {fileID: 11400000, guid: 2579468d9c1319b41878a8dde42bb3b1, type: 2}
   configOverride: {fileID: 0}
 --- !u!114 &8238185120996978045
@@ -99,7 +99,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   configOverride: {fileID: 0}
   mediationPriority: 010000000200000003000000
-  nativeCtaClickRate: 30
+  nativeCtaClickRate: 0
 --- !u!1001 &1589342789466789299
 PrefabInstance:
   m_ObjectHideFlags: 0

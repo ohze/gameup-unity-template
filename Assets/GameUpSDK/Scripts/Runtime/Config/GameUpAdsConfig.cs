@@ -163,8 +163,9 @@ namespace GameUp.SDK
         public List<MediationProvider> mediationPriority = new List<MediationProvider>
             { MediationProvider.Admob, MediationProvider.Max, MediationProvider.IronSource };
 
-        [Tooltip("Tỉ lệ (%) biến toàn bộ vùng Native Ad thành CTA. Remote Config native_cta_click_rate ghi đè giá trị này.")]
-        [Range(0, 100)] public int nativeCtaClickRate = 30;
+        [Tooltip("Tỉ lệ (%) biến toàn bộ vùng Native Ad thành CTA. Remote Config native_cta_click_rate ghi đè giá trị này. " +
+                 "Lớn hơn 0 là ép bấm nhầm, vi phạm chính sách AdMob.")]
+        [Range(0, 100)] public int nativeCtaClickRate;
 
         [Tooltip("Cho phép App Open Ad hiện ở lần mở app đầu tiên (cold start). Tắt = AOA chỉ hiện khi " +
                  "user quay lại app sau khi đã đưa xuống nền — an toàn hơn về chính sách AdMob.")]

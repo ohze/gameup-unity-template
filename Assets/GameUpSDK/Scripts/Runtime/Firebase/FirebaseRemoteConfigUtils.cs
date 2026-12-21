@@ -34,7 +34,7 @@ namespace GameUp.SDK
         public bool no_internet_popup_enable = true;
         /// <summary>Táº¯t/Báº­t hiá»ƒn thá»‹ Banner trong Game. Æ¯u tiÃªn cao hÆ¡n AdsManager.showBannerAfterInit: náº¿u false thÃ¬ khÃ´ng show banner (ká»ƒ cáº£ khi showBannerAfterInit = true).</summary>
         public bool enable_banner = true;
-        public float native_cta_click_rate = 0.3f;
+        public float native_cta_click_rate;
 
         [SerializeField]
         protected ScriptableObject remoteConfigExtraData;

@@ -115,6 +115,7 @@ namespace GameUp.SDK.Editor.Setup
             ctaRate.floatValue = EditorGUILayout.Slider(
                 new GUIContent("native_cta_click_rate", "Tỉ lệ (0..1) vùng CTA nhận click của Native Ad, đẩy xuống native Android/iOS sau khi fetch."),
                 ctaRate.floatValue, 0f, 1f);
+            NetworkEditorUI.DrawCtaClickRateWarning(ctaRate.floatValue > 0f);
             EditorGUILayout.EndVertical();
 
             EditorGUILayout.Space(6);

@@ -56,5 +56,5 @@ MonoBehaviour:
     level_start_show_rate_app: 5
     no_internet_popup_enable: 1
     enable_banner: 1
-    native_cta_click_rate: 0.3
+    native_cta_click_rate: 0
     extraData: {fileID: 11400000, guid: 2579468d9c1319b41878a8dde42bb3b1, type: 2}

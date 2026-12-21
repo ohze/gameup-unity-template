@@ -48,12 +48,23 @@ namespace GameUp.SDK.Editor.Setup
 
             EditorGUILayout.BeginVertical("box");
             DrawColdStartToggle(config);
-            EditorGUILayout.PropertyField(config.FindProperty("nativeCtaClickRate"),
+            var ctaClickRate = config.FindProperty("nativeCtaClickRate");
+            EditorGUILayout.PropertyField(ctaClickRate,
                 new GUIContent("Native CTA Click Rate (%)",
                     "Tỉ lệ biến toàn bộ vùng Native Ad thành CTA. Remote Config native_cta_click_rate ghi đè giá trị này."));
+            DrawCtaClickRateWarning(ctaClickRate.intValue > 0);
             EditorGUILayout.EndVertical();
 
             EditorGUIUtility.labelWidth = previousLabelWidth;
+        }
+
+        /// <summary>Phủ view trong suốt lên cả native ad thì bấm X cũng thành click quảng cáo: AdMob coi là click không hợp lệ.</summary>
+        public static void DrawCtaClickRateWarning(bool isTrapEnabled)
+        {
+            if (!isTrapEnabled) return;
+            EditorGUILayout.HelpBox(
+                "Lớn hơn 0 là ép người chơi bấm nhầm vào quảng cáo, vi phạm chính sách AdMob và có thể bị khoá tài khoản. Nên để 0.",
+                MessageType.Error);
         }
 
         public static void DrawAdmobSection(SerializedProperty admob, AdMobIdEditorPlatform platform)

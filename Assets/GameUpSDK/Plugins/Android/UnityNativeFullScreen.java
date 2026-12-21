@@ -40,7 +40,7 @@ public class UnityNativeFullScreen {
     private static View mainContainer;
     private static NativeAd currentShowingAd = null;
     private static String currentShowingUnitId = null;
-    private static volatile int ctaClickRate = 100;
+    private static volatile int ctaClickRate = 0;
 
     private static void sendLog(String unitId, final String msg) {
         String key = unitId != null ? unitId : currentShowingUnitId;

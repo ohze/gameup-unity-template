@@ -47,7 +47,7 @@ namespace GameUp.SDK
         public int level_start_show_rate_app = 5;
         public bool no_internet_popup_enable = true;
         public bool enable_banner = true;
-        public float native_cta_click_rate = 0.3f;
+        public float native_cta_click_rate;
 
         [Tooltip("ScriptableObject chứa thêm các key Remote Config riêng của dự án (tên field = key).")]
         public ScriptableObject extraData;

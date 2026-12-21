@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GameUpAdsConfig
   m_EditorClassIdentifier: 
   mediationPriority: 010000000200000003000000
-  nativeCtaClickRate: 30
+  nativeCtaClickRate: 0
   appOpenOnColdStart: 0
   admob:
     appIdAndroid: 

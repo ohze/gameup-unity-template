@@ -12,7 +12,7 @@ typedef void (*Action_UnitPaid)(const char* unitId, double value, const char* cu
 typedef NS_ENUM(NSInteger, AdState) { AdStateIdle, AdStateLoading, AdStateLoaded, AdStateShowing };
 
 // Each format owns its rate; NativeAdConfigBridge updates both setters.
-static int g_ctaClickRate = 100;
+static int g_ctaClickRate = 0;
 static Action_String g_onLogCallback = NULL;
 
 static void SendUnityLog(NSString *format, ...) {

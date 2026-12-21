@@ -11,7 +11,7 @@ typedef void (*Action_Paid)(const char* unitId, double value, const char* curren
 typedef void (*Action_Log)(const char* unitId, const char* message);
 
 // Each format owns its rate; NativeAdConfigBridge updates both setters.
-static int g_ctaClickRate = 100;
+static int g_ctaClickRate = 0;
 
 @interface NativeFullScreenManager : NSObject <GADNativeAdLoaderDelegate, GADNativeAdDelegate>
 @property (nonatomic, strong) NSMutableDictionary<NSString*, GADAdLoader*> *adLoaders;

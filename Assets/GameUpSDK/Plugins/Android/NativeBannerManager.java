@@ -32,7 +32,7 @@ public class NativeBannerManager {
     private View currentAdLayout;
     private NativeAd currentNativeAd;
     private AdState currentState = AdState.IDLE;
-    private static int ctaClickRate = 100;
+    private static int ctaClickRate = 0;
     private AdCallback activeCallback;
 
     private void sendLog(final String msg) {

@@ -46,7 +46,7 @@ namespace GameUp.SDK
         [HideInInspector] public List<MediationProvider> mediationPriority = new List<MediationProvider>
             { MediationProvider.Admob, MediationProvider.Max, MediationProvider.IronSource };
 
-        [HideInInspector] [SerializeField] [Range(0, 100)] private int nativeCtaClickRate = 30;
+        [HideInInspector] [SerializeField] [Range(0, 100)] private int nativeCtaClickRate;
 
         /// <summary>
         /// Placement banner đang thực sự hiện → mạng đang hiện nó. Phải nhớ mạng: ẩn/hiện lại quanh fullscreen ad mà gọi
