@@ -51,6 +51,7 @@ namespace GameUp.SDK.Installer
             new MaxAdapterNetwork("Liftoff Monetize", "vungle", "Vungle", "LiftoffMonetize"),
             new MaxAdapterNetwork("Meta Audience Network", "facebook", "Facebook", "Meta"),
             new MaxAdapterNetwork("Mintegral", "mintegral", "Mintegral", "Mintegral"),
+            new MaxAdapterNetwork("Moloco", "moloco", "Moloco", "Moloco"),
             new MaxAdapterNetwork("Pangle", "bytedance", "ByteDance", "Pangle"),
             new MaxAdapterNetwork("Unity Ads", "unityads", "UnityAds", "UnityAds"),
         };

@@ -84,6 +84,20 @@
       "dependencies": {},
       "url": "https://unity.packages.applovin.com"
     },
+    "com.applovin.mediation.adapters.moloco.android": {
+      "version": "4150000.0.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://unity.packages.applovin.com"
+    },
+    "com.applovin.mediation.adapters.moloco.ios": {
+      "version": "4120000.0.0",
+      "depth": 0,
+      "source": "registry",
+      "dependencies": {},
+      "url": "https://unity.packages.applovin.com"
+    },
     "com.applovin.mediation.adapters.unityads.android": {
       "version": "4210001.0.0",
       "depth": 0,

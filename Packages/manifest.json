@@ -67,7 +67,9 @@
     "com.applovin.mediation.adapters.bytedance.android": "805000300.0.0",
     "com.applovin.mediation.adapters.bytedance.ios": "804000900.0.0",
     "com.applovin.mediation.adapters.unityads.android": "4210001.0.0",
-    "com.applovin.mediation.adapters.unityads.ios": "4210001.0.0"
+    "com.applovin.mediation.adapters.unityads.ios": "4210001.0.0",
+    "com.applovin.mediation.adapters.moloco.android": "4150000.0.0",
+    "com.applovin.mediation.adapters.moloco.ios": "4120000.0.0"
   },
   "scopedRegistries": [
     {

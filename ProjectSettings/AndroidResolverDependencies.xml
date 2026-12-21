@@ -20,6 +20,7 @@
     <package>com.applovin.mediation:google-adapter:[25.4.0.0]</package>
     <package>com.applovin.mediation:inmobi-adapter:11.6.0.0</package>
     <package>com.applovin.mediation:mintegral-adapter:17.2.31.0</package>
+    <package>com.applovin.mediation:moloco-adapter:4.15.0.0</package>
     <package>com.applovin.mediation:unityads-adapter:4.21.0.1</package>
     <package>com.applovin.mediation:vungle-adapter:7.7.8.1</package>
     <package>com.applovin:applovin-sdk:13.7.1</package>
