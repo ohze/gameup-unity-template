@@ -105,11 +105,27 @@ namespace GameUp.SDK
     [Serializable]
     public class MaxAdsSettings
     {
-        [Tooltip("SDK Key của AppLovin MAX.")]
+        [Tooltip("SDK Key của AppLovin MAX. Được đồng bộ sang AppLovinSettings.asset khi bấm Save và trước khi build.")]
         public string sdkKey;
 
         [Tooltip("Mở Mediation Debugger ngay sau khi init (chỉ dùng khi debug).")]
         public bool showMediationDebugger;
+
+        [Tooltip("Log chi tiết của MAX (chỉ dùng khi debug).")]
+        public bool verboseLogging;
+
+        [Tooltip("Danh sách device test (GAID / IDFA) để nhận test ads từ MAX.")]
+        public List<string> testDevices = new List<string>();
+
+        [Header("Preload sau init")]
+        [Tooltip("Giãn cách (giây, realtime) giữa lệnh load của từng format ngay sau khi MAX init " +
+                 "(AppOpen → Inter → Rewarded → Banner). 0 = load tất cả cùng một frame.")]
+        [Min(0f)]
+        public float preloadStaggerSeconds = 0.5f;
+
+        [Header("Banner")]
+        [Tooltip("Màu nền banner. MAX yêu cầu nền đục để banner hoạt động đầy đủ; alpha = 0 thì không đặt nền.")]
+        public Color bannerBackgroundColor = Color.black;
 
         public AdUnitConfigSet units = new AdUnitConfigSet();
     }

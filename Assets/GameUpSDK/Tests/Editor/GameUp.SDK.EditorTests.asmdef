@@ -3,6 +3,8 @@
     "rootNamespace": "GameUp.SDK.Tests",
     "references": [
         "GameUp.SDK.Runtime",
+        "GameUp.SDK.Installer",
+        "MaxSdk.Scripts",
         "GameUp.Core.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

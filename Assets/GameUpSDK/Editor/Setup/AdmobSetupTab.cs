@@ -20,6 +20,8 @@ namespace GameUp.SDK.Editor.Setup
             base.Save();
             // Google Mobile Ads bắt buộc đọc App ID từ asset riêng của nó khi build.
             GameUpAdsConfigAsset.PushAdmobAppIdsToGoogleSettings(Config);
+            // Adapter Google của MAX đọc App ID từ AppLovinSettings, không phải từ asset của GMA.
+            MaxSettingsSync.Push(Config);
         }
     }
 
@@ -39,6 +41,12 @@ namespace GameUp.SDK.Editor.Setup
         protected override void DrawSection(SerializedObject so)
         {
             NetworkEditorUI.DrawMaxSection(so.FindProperty("max"), Platform);
+        }
+
+        public override void Save()
+        {
+            base.Save();
+            MaxSettingsSync.Push(Config);
         }
     }
 

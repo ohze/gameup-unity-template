@@ -32,10 +32,11 @@ Kế thừa những class này thay vì tự viết lại. **abstract** = bắt 
 | `IronSourceBannerAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Ironsource/IronsourceAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Ironsource/IronsourceAdFormat.cs) |
 | `IronSourceInterstitialAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Ironsource/IronsourceAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Ironsource/IronsourceAdFormat.cs) |
 | `IronSourceRewardedAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Ironsource/IronsourceAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Ironsource/IronsourceAdFormat.cs) |
-| `MaxAppOpenAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs) |
-| `MaxBannerAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs) |
-| `MaxInterstitialAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs) |
-| `MaxRewardedAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs) |
+| `MaxAdFormat` | `GameUp.SDK` | `Dispose()`, `IsUnitReady()`, `LoadUnit()`, `ShowUnit()` | `Load()`, `IsAvailable()`, `Show()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs) |
+| `MaxAppOpenAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `Show()`, `RequestAdInternal()`, `Dispose()`, `IsUnitReady()`, `LoadUnit()`, `ShowUnit()` | [Scripts/Runtime/Ads/Refactor/Max/MaxAppOpenAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAppOpenAd.cs) |
+| `MaxBannerAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()` | [Scripts/Runtime/Ads/Refactor/Max/MaxBannerAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxBannerAd.cs) |
+| `MaxInterstitialAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `Show()`, `RequestAdInternal()`, `Dispose()`, `IsUnitReady()`, `LoadUnit()`, `ShowUnit()` | [Scripts/Runtime/Ads/Refactor/Max/MaxInterstitialAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxInterstitialAd.cs) |
+| `MaxRewardedAd` | `GameUp.SDK` | — | `Load()`, `IsAvailable()`, `RequestAdInternal()`, `Dispose()`, `Show()`, `IsUnitReady()`, `LoadUnit()`, `ShowUnit()` | [Scripts/Runtime/Ads/Refactor/Max/MaxRewardedAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxRewardedAd.cs) |
 
 ## Prefab có sẵn trong package
 
@@ -509,6 +510,14 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 ## Scripts/Runtime/Ads/Refactor/Base
 
+### `public static class AdPreloadScheduler`
+
+`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Base/AdPreloadScheduler.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Base/AdPreloadScheduler.cs)
+
+> Rải lệnh load của từng format ra nhiều thời điểm thay vì bắn cùng một frame. Mỗi LoadAll là vài lời gọi JNI + tạo WebView/AdLoader trên UI thread và mỗi request trả về lại kéo callback mediation về cùng lúc — dồn mọi format vào một frame ngay sau init là đỉnh tải main thread đúng lúc game còn đang load scene.
+
+- `public static void Schedule(float interval, params Action[] loads)`
+
 ### `public class AdUnitConfig`
 
 `GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Base/AdUnitConfig.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Base/AdUnitConfig.cs)
@@ -808,20 +817,46 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 ## Scripts/Runtime/Ads/Refactor/Max
 
-### `public class MaxAppOpenAd : BaseAdFormat, IAppOpenAd`
+### `public abstract class MaxAdFormat : BaseAdFormat, IDisposable`
 
 `GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs)
+
+> Phần chung của Interstitial / Rewarded / App Open trên AppLovin MAX. Event của MAX là static và dùng chung cho mọi ad unit, nên lớp con đăng ký MỘT lần trong constructor và tra ngược context theo ad unit id. Trước đây mỗi lần load/show lại += một bộ closure: nhiều placement load cùng lúc là chạm ngưỡng cảnh báo rò subscriber của MAX, và handler rò lại mỗi khi thiếu một callback. Mọi callback chạy trên main thread (`MaxNetwork` bật InvokeEventsOnUnityMainThread trước khi init).
+
+- `protected MaxAdFormat(AdUnitConfig config, AdUnitType adType)`
+- `public abstract void Dispose()`
+- `protected abstract bool IsUnitReady(string unitId)`
+- `protected abstract void LoadUnit(string unitId)`
+- `protected abstract void ShowUnit(string unitId, string where)`
+- `public override bool IsAvailable(string where = null)`
+- `public virtual void Show(string where, Action onSuccess, Action onFail)`
+- `protected string FindReadyUnit(string where)`
+- `protected void ShowReadyUnit(string unitId, string where, Action onClosed, Action onDisplayFailed)`
+- `protected override void RequestAdInternal(string unitId, string where, EcpmFloor floor)`
+- `protected void HandleLoaded(string unitId, MaxSdkBase.AdInfo info)`
+- `protected void HandleLoadFailed(string unitId, MaxSdkBase.ErrorInfo error)`
+- `protected void HandleHidden(string unitId, MaxSdkBase.AdInfo info)`
+- `protected void HandleDisplayFailed(string unitId, MaxSdkBase.ErrorInfo error, MaxSdkBase.AdInfo info)`
+- `protected void TrackMaxRevenue(string unitId, MaxSdkBase.AdInfo info, string adFormat)`
+
+### `public class MaxAppOpenAd : MaxAdFormat, IAppOpenAd`
+
+`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxAppOpenAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAppOpenAd.cs)
 
 - `public MaxAppOpenAd(AdUnitConfig config)`
-- `public override bool IsAvailable(string where = null)`
-- `protected override void RequestAdInternal(string unitId, string where, EcpmFloor floor)`
-- `public void Show(string where, Action onSuccess, Action onFail)`
+- `public override void Dispose()`
+- `protected override bool IsUnitReady(string unitId)`
+- `protected override void LoadUnit(string unitId)`
+- `protected override void ShowUnit(string unitId, string where)`
 
-### `public class MaxBannerAd : BaseAdFormat, IBannerAd`
+### `public class MaxBannerAd : BaseAdFormat, IBannerAd, IDisposable`
 
-`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs)
+`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxBannerAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxBannerAd.cs)
 
-- `public MaxBannerAd(AdUnitConfig config)`
+> Banner và MREC của AppLovin MAX (BannerSize.MediumRectangle → MREC, là một API riêng bên MAX). Mỗi ad unit chỉ Create một lần; sau đó MAX tự refresh khi banner đang hiện. Plugin bỏ qua LoadBanner/LoadMRec nếu chưa tắt auto-refresh, nên nạp lại thủ công luôn là StopAutoRefresh → Load, và bật lại khi banner hiện.
+
+- `public MaxBannerAd(AdUnitConfig config, Color backgroundColor)`
+- `public void Dispose()`
 - `public override void Load(string where = null)`
 - `public override bool IsAvailable(string where = null)`
 - `protected override void RequestAdInternal(string unitId, string where, EcpmFloor floor)`
@@ -829,14 +864,15 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public void Hide(string where)`
 - `public void Restore(string where)`
 
-### `public class MaxInterstitialAd : BaseAdFormat, IInterstitialAd`
+### `public class MaxInterstitialAd : MaxAdFormat, IInterstitialAd`
 
-`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs)
+`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxInterstitialAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxInterstitialAd.cs)
 
 - `public MaxInterstitialAd(AdUnitConfig config)`
-- `public override bool IsAvailable(string where = null)`
-- `protected override void RequestAdInternal(string unitId, string where, EcpmFloor floor)`
-- `public void Show(string where, Action onSuccess, Action onFail)`
+- `public override void Dispose()`
+- `protected override bool IsUnitReady(string unitId)`
+- `protected override void LoadUnit(string unitId)`
+- `protected override void ShowUnit(string unitId, string where)`
 
 ### `public class MaxNetwork : MonoBehaviour, IAdNetwork`
 
@@ -863,14 +899,16 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public void SetConsent(bool isConsent)`
 - `public MaxAdsSettings ExportLegacySettings()`
 
-### `public class MaxRewardedAd : BaseAdFormat, IRewardedAd`
+### `public class MaxRewardedAd : MaxAdFormat, IRewardedAd`
 
-`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxAdFormat.cs)
+`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Max/MaxRewardedAd.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Max/MaxRewardedAd.cs)
 
 - `public MaxRewardedAd(AdUnitConfig config)`
-- `public override bool IsAvailable(string where = null)`
-- `protected override void RequestAdInternal(string unitId, string where, EcpmFloor floor)`
-- `public void Show(string where, Action onSuccess, Action onFail)`
+- `public override void Dispose()`
+- `public override void Show(string where, Action onSuccess, Action onFail)`
+- `protected override bool IsUnitReady(string unitId)`
+- `protected override void LoadUnit(string unitId)`
+- `protected override void ShowUnit(string unitId, string where)`
 
 ## Scripts/Runtime/Analytics
 
@@ -1222,6 +1260,10 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 - `public string sdkKey`
 - `public bool showMediationDebugger`
+- `public bool verboseLogging`
+- `public List<string> testDevices`
+- `public float preloadStaggerSeconds`
+- `public Color bannerBackgroundColor`
 - `public AdUnitConfigSet units`
 
 ### `public class RemoteConfigDefaults`

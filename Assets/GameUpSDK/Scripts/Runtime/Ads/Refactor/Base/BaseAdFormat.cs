@@ -187,6 +187,13 @@ namespace GameUp.SDK
         protected void TrackRevenue(string adUnitId, string placement, string adFormat, double revenue,
             string currency = null, string adNetwork = null, string debugAdSource = null)
         {
+            // MAX trả revenue = -1 khi không xác định được giá trị — gửi lên sẽ trừ thẳng vào doanh thu trên dashboard.
+            if (revenue < 0)
+            {
+                LogTrace("revenue_unknown", adUnitId, placement, $"network={adNetwork ?? _networkName}");
+                return;
+            }
+
             var data = new AdImpressionData
             {
                 AdNetwork = string.IsNullOrEmpty(adNetwork) ? _networkName : adNetwork,

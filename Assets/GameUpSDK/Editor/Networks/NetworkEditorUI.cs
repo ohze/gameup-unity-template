@@ -17,6 +17,9 @@ namespace GameUp.SDK.Editor.Setup
     /// </summary>
     public static class NetworkEditorUI
     {
+        private static readonly GUIContent BannerPositionLabel =
+            new GUIContent("Vị trí", "Top = trên cùng. Bottom / None = dưới cùng.");
+
         public static AdMobIdEditorPlatform DefaultPlatform =>
             EditorUserBuildSettings.activeBuildTarget == BuildTarget.iOS
                 ? AdMobIdEditorPlatform.IOS
@@ -71,7 +74,7 @@ namespace GameUp.SDK.Editor.Setup
             EditorGUILayout.PropertyField(admob.FindPropertyRelative("showMediationInspector"), new GUIContent("Show Ad Inspector (debug)"));
 
             EditorGUILayout.Space();
-            DrawUnitSet(admob.FindPropertyRelative("units"), platform, includeNative: true);
+            DrawAdmobUnitSet(admob.FindPropertyRelative("units"), platform);
             DrawAdUnitConfig(admob.FindPropertyRelative("units").FindPropertyRelative("nativeOverlay"),
                 "Native Overlay (AdMob Unity API)", AdUnitType.NativeOverlay, platform);
             EditorGUILayout.PropertyField(admob.FindPropertyRelative("nativeOverlayOptions"), true);
@@ -83,11 +86,21 @@ namespace GameUp.SDK.Editor.Setup
 
             EditorGUILayout.BeginVertical("box");
             EditorGUILayout.PropertyField(max.FindPropertyRelative("sdkKey"), new GUIContent("SDK Key"));
-            EditorGUILayout.PropertyField(max.FindPropertyRelative("showMediationDebugger"), new GUIContent("Show Mediation Debugger"));
+            EditorGUILayout.HelpBox("SDK Key và AdMob App ID được ghi sang AppLovinSettings.asset khi bấm Save Configuration và trước khi build.", MessageType.None);
+            EditorGUILayout.PropertyField(max.FindPropertyRelative("showMediationDebugger"), new GUIContent("Show Mediation Debugger (debug)"));
+            EditorGUILayout.PropertyField(max.FindPropertyRelative("verboseLogging"), new GUIContent("Verbose Logging (debug)"));
+            EditorGUILayout.PropertyField(max.FindPropertyRelative("preloadStaggerSeconds"), new GUIContent("Preload Stagger (giây)"));
+            EditorGUILayout.PropertyField(max.FindPropertyRelative("bannerBackgroundColor"), new GUIContent("Banner Background"));
             EditorGUILayout.EndVertical();
 
             EditorGUILayout.Space();
-            DrawUnitSet(max.FindPropertyRelative("units"), platform, includeNative: false);
+            DrawStringList(max.FindPropertyRelative("testDevices"), "Test Devices (GAID / IDFA)", "+ Add Device");
+
+            var units = max.FindPropertyRelative("units");
+            DrawAdUnitConfig(units.FindPropertyRelative("banner"), "Banner / MREC Configuration", AdUnitType.Banner, platform, isAdmob: false);
+            DrawAdUnitConfig(units.FindPropertyRelative("interstitial"), "Interstitial Configuration", AdUnitType.Interstitial, platform);
+            DrawAdUnitConfig(units.FindPropertyRelative("rewarded"), "Rewarded Configuration", AdUnitType.RewardedVideo, platform);
+            DrawAdUnitConfig(units.FindPropertyRelative("appOpen"), "App Open Configuration", AdUnitType.AppOpen, platform);
         }
 
         public static void DrawIronSourceSection(SerializedProperty ironSource, AdMobIdEditorPlatform platform)
@@ -100,12 +113,12 @@ namespace GameUp.SDK.Editor.Setup
 
             EditorGUILayout.Space();
             var units = ironSource.FindPropertyRelative("units");
-            DrawAdUnitConfig(units.FindPropertyRelative("banner"), "Banner Configuration", AdUnitType.Banner, platform);
+            DrawAdUnitConfig(units.FindPropertyRelative("banner"), "Banner Configuration", AdUnitType.Banner, platform, isAdmob: false);
             DrawAdUnitConfig(units.FindPropertyRelative("interstitial"), "Interstitial Configuration", AdUnitType.Interstitial, platform);
             DrawAdUnitConfig(units.FindPropertyRelative("rewarded"), "Rewarded Configuration", AdUnitType.RewardedVideo, platform);
         }
 
-        private static void DrawUnitSet(SerializedProperty units, AdMobIdEditorPlatform platform, bool includeNative)
+        private static void DrawAdmobUnitSet(SerializedProperty units, AdMobIdEditorPlatform platform)
         {
             if (units == null) return;
 
@@ -113,15 +126,16 @@ namespace GameUp.SDK.Editor.Setup
             DrawAdUnitConfig(units.FindPropertyRelative("interstitial"), "Interstitial Configuration", AdUnitType.Interstitial, platform);
             DrawAdUnitConfig(units.FindPropertyRelative("rewarded"), "Rewarded Configuration", AdUnitType.RewardedVideo, platform);
             DrawAdUnitConfig(units.FindPropertyRelative("appOpen"), "App Open Configuration", AdUnitType.AppOpen, platform);
-            if (includeNative)
-                DrawAdUnitConfig(units.FindPropertyRelative("nativeAd"), "Native Ad Configuration", AdUnitType.NativeAd, platform);
+            DrawAdUnitConfig(units.FindPropertyRelative("nativeAd"), "Native Ad Configuration", AdUnitType.NativeAd, platform);
         }
 
         // =====================================================================
         // MỘT AD UNIT CONFIG
         // =====================================================================
 
-        public static void DrawAdUnitConfig(SerializedProperty config, string label, AdUnitType adType, AdMobIdEditorPlatform platform)
+        /// <param name="isAdmob">false: ẩn lựa chọn chỉ AdMob có (native overlay, collapsible) — mạng khác chỉ đọc vị trí Top/Bottom.</param>
+        public static void DrawAdUnitConfig(SerializedProperty config, string label, AdUnitType adType, AdMobIdEditorPlatform platform,
+            bool isAdmob = true)
         {
             if (config == null) return;
 
@@ -149,7 +163,7 @@ namespace GameUp.SDK.Editor.Setup
             if (useMulti.boolValue)
             {
                 var placements = config.FindPropertyRelative(isAndroid ? "placementsAndroid" : "placementsIOS");
-                DrawPlacementList(placements, adType, waterfall.boolValue);
+                DrawPlacementList(placements, adType, waterfall.boolValue, isAdmob);
             }
             else
             {
@@ -169,9 +183,10 @@ namespace GameUp.SDK.Editor.Setup
                 if (adType == AdUnitType.Banner)
                 {
                     EditorGUILayout.Space();
-                    EditorGUILayout.PropertyField(config.FindPropertyRelative("defaultBannerFormat"), new GUIContent("Banner Format"));
+                    if (isAdmob) EditorGUILayout.PropertyField(config.FindPropertyRelative("defaultBannerFormat"), new GUIContent("Banner Format"));
                     EditorGUILayout.PropertyField(config.FindPropertyRelative("defaultBannerSize"), new GUIContent("Banner Size"));
-                    EditorGUILayout.PropertyField(config.FindPropertyRelative("defaultCollapsible"), new GUIContent("Collapsible"));
+                    EditorGUILayout.PropertyField(config.FindPropertyRelative("defaultCollapsible"),
+                        isAdmob ? new GUIContent("Collapsible") : BannerPositionLabel);
                 }
             }
 
@@ -179,7 +194,7 @@ namespace GameUp.SDK.Editor.Setup
             EditorGUILayout.Space();
         }
 
-        private static void DrawPlacementList(SerializedProperty placements, AdUnitType adType, bool isWaterfallEnabled)
+        private static void DrawPlacementList(SerializedProperty placements, AdUnitType adType, bool isWaterfallEnabled, bool isAdmob)
         {
             if (placements == null) return;
 
@@ -215,11 +230,14 @@ namespace GameUp.SDK.Editor.Setup
                     EditorGUILayout.Space(4);
                     EditorGUILayout.BeginHorizontal();
                     GUILayout.Space(15);
-                    GUILayout.Label("↳ Format:", EditorStyles.miniLabel, GUILayout.Width(50));
-                    EditorGUILayout.PropertyField(element.FindPropertyRelative("bannerFormat"), GUIContent.none, GUILayout.Width(95));
+                    if (isAdmob)
+                    {
+                        GUILayout.Label("↳ Format:", EditorStyles.miniLabel, GUILayout.Width(50));
+                        EditorGUILayout.PropertyField(element.FindPropertyRelative("bannerFormat"), GUIContent.none, GUILayout.Width(95));
+                    }
                     GUILayout.Label("Size:", EditorStyles.miniLabel, GUILayout.Width(30));
                     EditorGUILayout.PropertyField(element.FindPropertyRelative("bannerSize"), GUIContent.none, GUILayout.Width(85));
-                    GUILayout.Label("Collapsible:", EditorStyles.miniLabel, GUILayout.Width(65));
+                    GUILayout.Label(isAdmob ? "Collapsible:" : "Vị trí:", EditorStyles.miniLabel, GUILayout.Width(65));
                     EditorGUILayout.PropertyField(element.FindPropertyRelative("collapsible"), GUIContent.none, GUILayout.Width(70));
                     EditorGUILayout.EndHorizontal();
                 }

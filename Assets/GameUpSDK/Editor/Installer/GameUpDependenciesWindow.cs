@@ -20,12 +20,13 @@ namespace GameUp.SDK.Installer
     /// Cửa sổ hướng dẫn cài đặt tất cả package phụ thuộc của GameUp SDK.
     /// Tự động xuất hiện khi SDK được cài lần đầu tiên qua Git URL Package.
     /// </summary>
-    public class GameUpDependenciesWindow : EditorWindow
+    public partial class GameUpDependenciesWindow : EditorWindow
     {
         private enum WindowTab
         {
             SetupDependencies = 0,
             AdMobMediation = 1,
+            MaxMediation = 2,
         }
 
         // ─── Định nghĩa các package phụ thuộc ────────────────────────────────────
@@ -246,16 +247,16 @@ namespace GameUp.SDK.Installer
             },
             new PackageDef
             {
-                DisplayName = "AppLovin MAX Unity Plugin 8.6.3",
+                DisplayName = "AppLovin MAX Unity Plugin 8.7.1",
                 Description =
-                    "Tùy chọn. Tick AppLovin MAX ở bước 1 để cài; dùng riêng hoặc chạy song song với AdMob / LevelPlay (thứ tự ưu tiên chỉnh ở GameUp → SDK → Setup). Android/iOS SDK 13.6.2.",
+                    "Tùy chọn. Tick AppLovin MAX ở bước 1 để cài; dùng riêng hoặc chạy song song với AdMob / LevelPlay (thứ tự ưu tiên chỉnh ở GameUp → SDK → Setup). Android/iOS SDK 13.7.1 — bản cuối còn CocoaPods. Adapter mặc định cài ở tab MAX Mediation.",
                 Required = false,
-                AssemblyName = "MaxSdk.Scripts",
+                AssemblyName = MaxAssemblyName,
                 Method = InstallMethod.UnityPackage,
-                BundledFileNames = new[] { "AppLovin-MAX-Unity-Plugin-8.6.3-Android-13.6.2-iOS-13.6.2.unitypackage" },
+                BundledFileNames = new[] { "AppLovin-MAX-Unity-Plugin-8.7.1-Android-13.7.1-iOS-13.7.1.unitypackage" },
                 HostedUrls = new[]
                 {
-                    "https://github.com/AppLovin/AppLovin-MAX-Unity-Plugin/releases/download/release_8_6_3/AppLovin-MAX-Unity-Plugin-8.6.3-Android-13.6.2-iOS-13.6.2.unitypackage",
+                    "https://github.com/AppLovin/AppLovin-MAX-Unity-Plugin/releases/download/release_8_7_1/AppLovin-MAX-Unity-Plugin-8.7.1-Android-13.7.1-iOS-13.7.1.unitypackage",
                 },
                 DownloadUrl = "https://github.com/AppLovin/AppLovin-MAX-Unity-Plugin/releases",
                 DownloadLabel = "AppLovin MAX releases (GitHub) →",
@@ -733,6 +734,7 @@ namespace GameUp.SDK.Installer
 
         internal const string AppsFlyerAssemblyName = "AppsFlyer";
         internal const string AdjustAssemblyName = "AdjustSdk.Scripts";
+        internal const string MaxAssemblyName = "MaxSdk.Scripts";
         internal const string AppMetricaAssemblyName = "AppMetrica";
 
         // Define do editor script của chính SDK third-party ghi vào Player Settings.
@@ -958,6 +960,7 @@ namespace GameUp.SDK.Installer
             _admobLatestReleaseRequest?.Dispose();
             _admobLatestReleaseRequest = null;
             CancelAdapterVersionLookup();
+            CancelMaxAdapterLookup();
         }
 
         private void AfterAssemblyReloadRefresh()
@@ -1083,6 +1086,8 @@ namespace GameUp.SDK.Installer
 
             if (_activeTab == WindowTab.SetupDependencies)
                 DrawSetupDependenciesTab();
+            else if (_activeTab == WindowTab.MaxMediation)
+                DrawMaxMediationTab();
             else
                 DrawAdMobMediationTab();
 
@@ -1098,6 +1103,8 @@ namespace GameUp.SDK.Installer
                 _activeTab = WindowTab.SetupDependencies;
             if (GUILayout.Toggle(_activeTab == WindowTab.AdMobMediation, "AdMob Mediation", EditorStyles.toolbarButton, GUILayout.Width(130)))
                 _activeTab = WindowTab.AdMobMediation;
+            if (GUILayout.Toggle(_activeTab == WindowTab.MaxMediation, "MAX Mediation", EditorStyles.toolbarButton, GUILayout.Width(130)))
+                _activeTab = WindowTab.MaxMediation;
 
             GUILayout.FlexibleSpace();
 
@@ -1516,6 +1523,8 @@ namespace GameUp.SDK.Installer
                 }
             }
 
+            DrawMissingMaxAdaptersNotice();
+
             if (missingManual.Count > 0)
             {
                 EditorGUILayout.HelpBox(
@@ -1532,7 +1541,7 @@ namespace GameUp.SDK.Installer
             return provider switch
             {
                 MediationProvider.Admob => FindPackageByAssembly("GoogleMobileAds"),
-                MediationProvider.Max => FindPackageByAssembly("MaxSdk.Scripts"),
+                MediationProvider.Max => FindPackageByAssembly(MaxAssemblyName),
                 MediationProvider.IronSource => FindPackageByAssembly("Unity.LevelPlay"),
                 _ => null,
             };
@@ -3871,6 +3880,8 @@ namespace GameUp.SDK.Installer
 
         private void RefreshStatus(bool syncDefines = true)
         {
+            RefreshMaxAdapters();
+
             // Trong lúc gỡ dependency, define đang được clear có chủ đích — không sync lại giữa luồng.
             if (syncDefines && IsDependencyRemovalInProgress)
                 syncDefines = false;
@@ -3917,7 +3928,7 @@ namespace GameUp.SDK.Installer
             else if (!levelPlayInstalled && HasDefine(LevelPlayDepsDefine))
                 SetDefine(LevelPlayDepsDefine, false);
 
-            bool maxInstalled = IsPackageInstalled(FindPackageByAssembly("MaxSdk.Scripts"));
+            bool maxInstalled = IsPackageInstalled(FindPackageByAssembly(MaxAssemblyName));
             if (maxInstalled && !HasDefine(MaxSdkDepsDefine))
                 SetDefine(MaxSdkDepsDefine, true);
             else if (!maxInstalled && HasDefine(MaxSdkDepsDefine))
@@ -4473,7 +4484,7 @@ namespace GameUp.SDK.Installer
                 case "Firebase.App": return FirebaseDepsDefine;
                 case "GoogleMobileAds": return AdMobDepsDefine;
                 case "Unity.LevelPlay": return LevelPlayDepsDefine;
-                case "MaxSdk.Scripts": return MaxSdkDepsDefine;
+                case MaxAssemblyName: return MaxSdkDepsDefine;
                 case AppsFlyerAssemblyName: return AppsFlyerDepsDefine;
                 case AdjustAssemblyName: return AdjustDepsDefine;
                 case "GameAnalyticsSDK": return GameAnalyticsDepsDefine;

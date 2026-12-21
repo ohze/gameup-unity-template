@@ -5,7 +5,9 @@
         "GameUp.Core.Runtime",
         "GameUp.SDK.Runtime",
         "GameUp.SDK.Installer",
-        "GameAnalyticsSDK"
+        "GameAnalyticsSDK",
+        "MaxSdk.Scripts",
+        "MaxSdk.Scripts.IntegrationManager.Editor"
     ],
     "includePlatforms": [
         "Editor"
