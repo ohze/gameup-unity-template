@@ -172,7 +172,8 @@ namespace GameUp.SDK
 
         public string ResolveUnitId(AdUnitType type, string where, EcpmFloor floor = EcpmFloor.All)
         {
-            return GetEntry(type, where, floor).Id;
+            // Config tạo bằng code (AdMob chỉ giữ native) có ID null, không phải chuỗi rỗng như asset đã lưu; nơi gọi dùng làm key Dictionary.
+            return GetEntry(type, where, floor).Id ?? string.Empty;
         }
 
         // =====================================================================
