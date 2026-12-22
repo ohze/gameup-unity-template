@@ -48,6 +48,8 @@ namespace GameUp.SDK
 
         [HideInInspector] [SerializeField] [Range(0, 100)] private int nativeCtaClickRate;
 
+        private MediationMode _mediationMode = MediationMode.Waterfall;
+
         /// <summary>
         /// Placement banner đang thực sự hiện → mạng đang hiện nó. Phải nhớ mạng: ẩn/hiện lại quanh fullscreen ad mà gọi
         /// mọi mạng thì khi chạy từ hai mediation trở lên, banner của mạng khác cũng bật lên đè nhau.
@@ -126,17 +128,18 @@ namespace GameUp.SDK
         /// Chuẩn hoá thứ tự waterfall theo SDK đang cài (xem <see cref="MediationPriority.Resolve"/>): bỏ None / trùng /
         /// mạng đã gỡ, nối mạng mới cài vào cuối. Một dòng trùng đủ để _networkDict ném ArgumentException ngay Awake,
         /// còn mạng cài thêm mà chưa có trong asset thì trước đây không bao giờ được dùng.
+        /// Chế độ <see cref="MediationMode.Single"/> chỉ giữ mạng đầu: mạng khác không vào _networkDict nên không init, không request.
         /// </summary>
         private void SanitizeMediationPriority()
         {
-            var resolved = MediationPriority.Resolve(mediationPriority);
+            var resolved = MediationPriority.Resolve(mediationPriority, _mediationMode);
             bool changed = mediationPriority == null || resolved.Count != mediationPriority.Count;
             for (int i = 0; !changed && i < resolved.Count; i++)
                 changed = resolved[i] != mediationPriority[i];
 
             if (changed)
             {
-                GULogger.Log("GameUp", $"mediationPriority theo SDK đang cài: {string.Join(" → ", resolved)}");
+                GULogger.Log("GameUp", $"mediationPriority ({_mediationMode}) theo SDK đang cài: {string.Join(" → ", resolved)}");
             }
             mediationPriority = resolved;
         }
@@ -160,6 +163,7 @@ namespace GameUp.SDK
             if (config.mediationPriority != null && config.mediationPriority.Count > 0)
                 mediationPriority = new List<MediationProvider>(config.mediationPriority);
 
+            _mediationMode = config.mediationMode;
             nativeCtaClickRate = config.nativeCtaClickRate;
             _appOpenOnColdStart = config.appOpenOnColdStart;
         }

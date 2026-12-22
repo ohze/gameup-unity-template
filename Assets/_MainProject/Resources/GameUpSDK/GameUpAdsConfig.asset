@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0d2e4f5879c44b56bfdf89fda3af7822, type: 3}
   m_Name: GameUpAdsConfig
   m_EditorClassIdentifier: 
+  mediationMode: 0
   mediationPriority: 010000000200000003000000
   nativeCtaClickRate: 0
   appOpenOnColdStart: 0
@@ -25,6 +26,7 @@ MonoBehaviour:
     maxAdContentRating: 0
     umpDebugForceEea: 0
     umpTestDeviceHashedIds: []
+    preloadStaggerSeconds: 0.5
     units:
       banner:
         enableWaterfallFloor: 0
@@ -129,6 +131,11 @@ MonoBehaviour:
   max:
     sdkKey: 
     showMediationDebugger: 0
+    verboseLogging: 0
+    testDevices: []
+    preloadStaggerSeconds: 0.5
+    bannerBackgroundColor: {r: 0, g: 0, b: 0, a: 1}
+    trackPurchasesToAppLovin: 0
     units:
       banner:
         enableWaterfallFloor: 0

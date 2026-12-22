@@ -159,7 +159,12 @@ namespace GameUp.SDK
         public const string ResourcePath = ResourceFolder + "/" + AssetName;
 
         [Header("Waterfall")]
-        [Tooltip("Thứ tự ưu tiên mạng quảng cáo. Index 0 là mạng chính, lỗi thì rớt xuống mạng kế tiếp.")]
+        [Tooltip("Waterfall = dùng mọi mạng đã cài theo thứ tự ưu tiên. Single = chỉ mạng đầu danh sách tải và hiện ad, " +
+                 "mạng khác không init nên không request (AdMob vẫn hiện CMP/GDPR).")]
+        public MediationMode mediationMode = MediationMode.Waterfall;
+
+        [Tooltip("Thứ tự ưu tiên mạng quảng cáo. Index 0 là mạng chính, lỗi thì rớt xuống mạng kế tiếp. " +
+                 "Chế độ Single chỉ dùng index 0.")]
         public List<MediationProvider> mediationPriority = new List<MediationProvider>
             { MediationProvider.Admob, MediationProvider.Max, MediationProvider.IronSource };
 

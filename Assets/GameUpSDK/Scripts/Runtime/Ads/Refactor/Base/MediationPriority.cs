@@ -29,9 +29,17 @@ namespace GameUp.SDK
         /// (chưa có trong danh sách) vào cuối — nên cài thêm MAX/LevelPlay là được dùng ngay làm mạng dự phòng,
         /// không cần mở tab Setup để lưu lại.
         /// </summary>
-        public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved)
+        public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved) =>
+            Resolve(saved, GetInstalledProviders(), MediationMode.Waterfall);
+
+        /// <summary>Như <see cref="Resolve(IEnumerable{MediationProvider})"/>, rồi áp chế độ: <see cref="MediationMode.Single"/> chỉ giữ mạng đầu.</summary>
+        public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved, MediationMode mode) =>
+            Resolve(saved, GetInstalledProviders(), mode);
+
+        /// <summary>Bản nhận danh sách mạng đã cài từ ngoài vào, để test không phụ thuộc define của project.</summary>
+        public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved,
+            IList<MediationProvider> installed, MediationMode mode)
         {
-            var installed = GetInstalledProviders();
             var ordered = new List<MediationProvider>(installed.Count);
 
             if (saved != null)
@@ -46,6 +54,9 @@ namespace GameUp.SDK
             {
                 if (!ordered.Contains(provider)) ordered.Add(provider);
             }
+
+            if (mode == MediationMode.Single && ordered.Count > 1)
+                ordered.RemoveRange(1, ordered.Count - 1);
 
             return ordered;
         }

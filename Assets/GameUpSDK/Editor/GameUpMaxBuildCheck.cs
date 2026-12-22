@@ -50,6 +50,7 @@ namespace GameUp.SDK.Editor
             CollectUnitIssues(config.max.units, isIOS, issues);
             CollectAdapterIssues(config, settings, isIOS, issues);
             CollectConsentIssues(issues);
+            CollectUnusedAdMobAdapterIssues(config, issues);
 
             if (isRelease && config.max.showMediationDebugger)
                 issues.Add($"Mediation Debugger đang bật trong build release — người chơi sẽ thấy màn hình debug khi mở app. {SetupHint}");
@@ -98,6 +99,17 @@ namespace GameUp.SDK.Editor
             if (string.IsNullOrWhiteSpace(appId) && settings != null) appId = isIOS ? settings.AdMobIosAppId : settings.AdMobAndroidAppId;
             if (!missing.Contains(googleName) && string.IsNullOrWhiteSpace(appId))
                 issues.Add($"Đã cài adapter {googleName} nhưng thiếu AdMob App ID — app sẽ crash khi mở. {SetupHint}");
+        }
+
+        /// <summary>Chỉ dùng MAX thì adapter mediation của AdMob không bao giờ chạy mà vẫn kéo SDK mạng vào build.</summary>
+        private static void CollectUnusedAdMobAdapterIssues(GameUpAdsConfig config, List<string> issues)
+        {
+            if (!GameUpDependenciesWindow.IsMaxOnly(config, MediationPriority.GetInstalledProviders())) return;
+
+            var adapters = GameUpDependenciesWindow.GetInstalledAdMobAdapterNames();
+            if (adapters.Count > 0)
+                issues.Add($"Đang chỉ dùng MAX nhưng còn {adapters.Count} adapter AdMob ({string.Join(", ", adapters)}) — build nặng thêm vô ích. " +
+                           "Gỡ ở GameUp → SDK → Setup → Cài đặt chung & Thứ tự ưu tiên.");
         }
 
         private static void CollectConsentIssues(List<string> issues)

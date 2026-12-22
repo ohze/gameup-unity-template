@@ -738,6 +738,14 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 - `void Show(string where, Action onSuccess, Action onFail)`
 
+### `public enum MediationMode`
+
+`GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Base/MediationMode.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Base/MediationMode.cs)
+
+> Cách `AdsManager` dùng các mạng quảng cáo đã cài SDK.
+
+- `Waterfall, Single`
+
 ### `public static class MediationPriority`
 
 `GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/Base/MediationPriority.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/Base/MediationPriority.cs)
@@ -746,6 +754,8 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 - `public static List<MediationProvider> GetInstalledProviders()`
 - `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved)`
+- `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved, MediationMode mode)`
+- `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved, IList<MediationProvider> installed, MediationMode mode)`
 
 ### `public enum MediationProvider`
 
@@ -1276,6 +1286,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string ResourceFolder`
 - `public const string AssetName`
 - `public const string ResourcePath`
+- `public MediationMode mediationMode`
 - `public List<MediationProvider> mediationPriority`
 - `public int nativeCtaClickRate`
 - `public bool appOpenOnColdStart`
