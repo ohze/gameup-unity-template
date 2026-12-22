@@ -55,6 +55,7 @@ Tất cả thay đổi đáng chú ý của **GameUp SDK** (`com.ohze.gameup.sdk
 
 ### Fixed
 
+- **Mất quảng cáo khi đổi scene lúc ads đang chờ tải**: `TimerHelper` bị huỷ cùng scene nên các lệnh hẹn giờ đang chờ mất theo — preload rải chậm sau init (rewarded, banner), load lại sau khi no-fill, và chờ reward tới muộn (người chơi không nhận được cả `onSuccess` lẫn `onFail`). Hay gặp khi scene loading chuyển đi ngay sau khi ads init. Giờ `TimerHelper` sống xuyên scene.
 - Installer nhận sai thư mục adapter AdMob của **Meta** (`Mediation/Meta` → `Mediation/MetaAudienceNetwork`) và **i-mobile** (`iMobile` → `IMobile`): trước đây luôn coi là chưa cài nên không cập nhật, không dọn bản cũ và "Gỡ adapter AdMob" bỏ sót.
 - **Native ad không còn ép bấm nhầm mặc định**: `nativeCtaClickRate` và `native_cta_click_rate` mặc định 0 (trước 30%; code native Android/iOS là 100% cho tới khi nhận config). Project cũ đã lưu giá trị trong asset và key trên Firebase console phải tự đưa về 0; Setup báo lỗi khi giá trị lớn hơn 0.
 - Bản test quảng cáo không còn để lại App ID mẫu của Google trong `GoogleMobileAdsPlugin.androidlib/AndroidManifest.xml`, build id Crashlytics và các file `mainTemplate.gradle.backupN`; thư mục `TestBuild` tự bỏ qua khỏi git. Build được cả khi đang mở scene Untitled.

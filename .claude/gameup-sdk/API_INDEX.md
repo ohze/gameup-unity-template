@@ -374,6 +374,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 `GameUp.SDK` · [Scripts/Runtime/Ads/Refactor/TimerHelper.cs](Assets/GameUpSDK/Scripts/Runtime/Ads/Refactor/TimerHelper.cs)
 
+- `protected override bool IsPersistent { get; }`
 - `public static void Schedule(float time, Action callback)`
 
 ## Scripts/Runtime/Ads/Refactor/Admob
