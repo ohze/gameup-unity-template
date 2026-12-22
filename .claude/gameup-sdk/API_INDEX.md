@@ -754,8 +754,8 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 
 - `public static List<MediationProvider> GetInstalledProviders()`
 - `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved)`
-- `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved, MediationMode mode)`
-- `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved, IList<MediationProvider> installed, MediationMode mode)`
+- `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved, MediationMode mode, bool keepAdmobNative = false)`
+- `public static List<MediationProvider> Resolve(IEnumerable<MediationProvider> saved, IList<MediationProvider> installed, MediationMode mode, bool keepAdmobNative = false)`
 
 ### `public enum MediationProvider`
 
@@ -1287,6 +1287,7 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public const string AssetName`
 - `public const string ResourcePath`
 - `public MediationMode mediationMode`
+- `public bool keepAdmobNative`
 - `public List<MediationProvider> mediationPriority`
 - `public int nativeCtaClickRate`
 - `public bool appOpenOnColdStart`
@@ -1294,6 +1295,8 @@ Không chép sang thư mục source (file YAML lớn). Prefab trong package cài
 - `public MaxAdsSettings max`
 - `public IronSourceAdsSettings ironSource`
 - `public static GameUpAdsConfig Instance { get; }`
+- `public bool IsAdmobNativeOnly(IList<MediationProvider> installed)`
+- `public AdUnitConfigSet GetActiveAdmobUnits(IList<MediationProvider> installed)`
 - `public static GameUpAdsConfig Resolve(GameUpAdsConfig overrideAsset)`
 - `public static void ClearCache()`
 - `public bool MigrateLegacyEntries()`

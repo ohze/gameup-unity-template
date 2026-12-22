@@ -1441,8 +1441,11 @@ namespace GameUp.SDK.Installer
             var order = MediationPriority.Resolve(config?.mediationPriority, mode)
                 .Where(installed.Contains)
                 .Select(GetMediationDisplayName);
+            string others = config != null && config.IsAdmobNativeOnly(MediationPriority.GetInstalledProviders())
+                ? "AdMob chỉ tải native"
+                : "mạng khác không request ad";
             GUILayout.Label(mode == MediationMode.Single
-                    ? $"Chỉ dùng một mạng: {string.Join("", order)} (mạng khác không request ad)"
+                    ? $"Chỉ dùng một mạng: {string.Join("", order)} ({others})"
                     : $"Thứ tự ưu tiên: {string.Join("  →  ", order)}",
                 _descStyle);
             if (GUILayout.Button("Chỉnh thứ tự ưu tiên…"))

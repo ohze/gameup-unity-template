@@ -49,6 +49,7 @@ namespace GameUp.SDK
         [HideInInspector] [SerializeField] [Range(0, 100)] private int nativeCtaClickRate;
 
         private MediationMode _mediationMode = MediationMode.Waterfall;
+        private bool _keepAdmobNative;
 
         /// <summary>
         /// Placement banner đang thực sự hiện → mạng đang hiện nó. Phải nhớ mạng: ẩn/hiện lại quanh fullscreen ad mà gọi
@@ -128,11 +129,12 @@ namespace GameUp.SDK
         /// Chuẩn hoá thứ tự waterfall theo SDK đang cài (xem <see cref="MediationPriority.Resolve"/>): bỏ None / trùng /
         /// mạng đã gỡ, nối mạng mới cài vào cuối. Một dòng trùng đủ để _networkDict ném ArgumentException ngay Awake,
         /// còn mạng cài thêm mà chưa có trong asset thì trước đây không bao giờ được dùng.
-        /// Chế độ <see cref="MediationMode.Single"/> chỉ giữ mạng đầu: mạng khác không vào _networkDict nên không init, không request.
+        /// Chế độ <see cref="MediationMode.Single"/> chỉ giữ mạng đầu: mạng khác không vào _networkDict nên không init, không request
+        /// (trừ AdMob khi bật <see cref="GameUpAdsConfig.keepAdmobNative"/>, lúc đó AdMob chỉ tải native).
         /// </summary>
         private void SanitizeMediationPriority()
         {
-            var resolved = MediationPriority.Resolve(mediationPriority, _mediationMode);
+            var resolved = MediationPriority.Resolve(mediationPriority, _mediationMode, _keepAdmobNative);
             bool changed = mediationPriority == null || resolved.Count != mediationPriority.Count;
             for (int i = 0; !changed && i < resolved.Count; i++)
                 changed = resolved[i] != mediationPriority[i];
@@ -164,6 +166,7 @@ namespace GameUp.SDK
                 mediationPriority = new List<MediationProvider>(config.mediationPriority);
 
             _mediationMode = config.mediationMode;
+            _keepAdmobNative = config.keepAdmobNative;
             nativeCtaClickRate = config.nativeCtaClickRate;
             _appOpenOnColdStart = config.appOpenOnColdStart;
         }

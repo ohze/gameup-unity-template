@@ -6,12 +6,14 @@ using UnityEngine;
 namespace GameUp.SDK.Editor.Setup
 {
     // ==========================================
-    // MEDIATION PRIORITY TAB -> GameUpAdsConfig.mediationMode + mediationPriority + cài đặt chung (appOpenOnColdStart, nativeCtaClickRate)
+    // MEDIATION PRIORITY TAB -> GameUpAdsConfig.mediationMode + keepAdmobNative + mediationPriority + cài đặt chung (appOpenOnColdStart, nativeCtaClickRate)
     // Thứ tự trong danh sách = thứ tự waterfall lúc runtime (xem AdsManager.GetAvailableProvider).
     // ==========================================
     public class MediationPrioritySetupTab : AdsConfigTabBase
     {
         private static readonly string[] ModeLabels = { "Nhiều mạng (waterfall)", "Chỉ một mạng" };
+
+        private const string KeepAdmobNativeLabel = "Giữ AdMob cho quảng cáo native";
 
         public override string Title => Installer.GameUpDependenciesWindow.SetupPriorityTabTitle;
 
@@ -82,21 +84,36 @@ namespace GameUp.SDK.Editor.Setup
             if (picked > 0) listProp.MoveArrayElement(picked, 0);
 
             var chosen = GetProvider(listProp, 0);
+            bool keepsAdmobNative = DrawKeepAdmobNative(so, chosen, installed);
             EditorGUILayout.HelpBox(
-                $"Chỉ {chosen} tải và hiện quảng cáo. Mạng khác không init nên không gửi request nào. " +
-                "SDK AdMob vẫn giữ trong project để hiện CMP/GDPR — đừng gỡ AdMob.",
+                keepsAdmobNative
+                    ? $"{chosen} tải và hiện mọi quảng cáo, trừ native do AdMob tải. ID inter / rewarded / banner / App Open của " +
+                      "AdMob bị bỏ qua, không gửi request."
+                    : $"Chỉ {chosen} tải và hiện quảng cáo. Mạng khác không init nên không gửi request nào. " +
+                      "SDK AdMob vẫn giữ trong project để hiện CMP/GDPR — đừng gỡ AdMob.",
                 MessageType.Info);
 
-            if (chosen == MediationProvider.Max) DrawAdMobAdapterCleanup();
+            if (chosen == MediationProvider.Max && !keepsAdmobNative) DrawAdMobAdapterCleanup();
 
-            var unused = FindFormatsOnlyOnOtherNetworks(so.targetObject as GameUpAdsConfig, chosen, installed);
+            var unused = FindFormatsOnlyOnOtherNetworks(so.targetObject as GameUpAdsConfig, chosen, installed, keepsAdmobNative);
             if (unused.Count > 0)
             {
                 EditorGUILayout.HelpBox(
                     $"Các format sau chỉ có ID ở mạng khác nên sẽ KHÔNG hiện: {string.Join(", ", unused)}. " +
-                    $"Điền ID cho {chosen} hoặc chuyển sang Waterfall.",
+                    $"Điền ID cho {chosen}, bật \"{KeepAdmobNativeLabel}\" (nếu là native AdMob) hoặc chuyển sang Waterfall.",
                     MessageType.Warning);
             }
+        }
+
+        /// <summary>Ô chọn giữ AdMob cho native; chỉ hiện khi AdMob đã cài và không phải mạng chính. Trả về trạng thái đang có tác dụng.</summary>
+        private static bool DrawKeepAdmobNative(SerializedObject so, MediationProvider chosen, MediationProvider[] installed)
+        {
+            var keepProp = so.FindProperty("keepAdmobNative");
+            if (keepProp == null || chosen == MediationProvider.Admob || Array.IndexOf(installed, MediationProvider.Admob) < 0)
+                return false;
+
+            keepProp.boolValue = EditorGUILayout.ToggleLeft(KeepAdmobNativeLabel, keepProp.boolValue);
+            return keepProp.boolValue;
         }
 
         /// <summary>Chỉ dùng MAX thì adapter mediation của AdMob không bao giờ chạy — yêu cầu gỡ để build nhẹ hơn.</summary>
@@ -145,7 +162,7 @@ namespace GameUp.SDK.Editor.Setup
 
         /// <summary>Format có ID ở một mạng khác đã cài nhưng mạng được chọn lại không có — ở chế độ Single sẽ không hiện được.</summary>
         private static List<string> FindFormatsOnlyOnOtherNetworks(GameUpAdsConfig config, MediationProvider chosen,
-            MediationProvider[] installed)
+            MediationProvider[] installed, bool keepsAdmobNative)
         {
             var result = new List<string>();
             var chosenUnits = GetUnits(config, chosen);
@@ -154,6 +171,7 @@ namespace GameUp.SDK.Editor.Setup
             foreach (AdUnitType type in Enum.GetValues(typeof(AdUnitType)))
             {
                 if (HasAnyId(chosenUnits.Get(type))) continue;
+                if (keepsAdmobNative && (type == AdUnitType.NativeAd || type == AdUnitType.NativeOverlay)) continue;
                 foreach (var other in installed)
                 {
                     if (other == chosen || !HasAnyId(GetUnits(config, other)?.Get(type))) continue;

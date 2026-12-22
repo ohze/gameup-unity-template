@@ -163,6 +163,10 @@ namespace GameUp.SDK
                  "mạng khác không init nên không request (AdMob vẫn hiện CMP/GDPR).")]
         public MediationMode mediationMode = MediationMode.Waterfall;
 
+        [Tooltip("Chỉ có tác dụng khi mediationMode = Single và mạng chính không phải AdMob: AdMob vẫn init nhưng CHỈ tải native " +
+                 "(Native Ad, Native Overlay). ID inter / rewarded / banner / App Open của AdMob bị bỏ qua dù còn điền.")]
+        public bool keepAdmobNative;
+
         [Tooltip("Thứ tự ưu tiên mạng quảng cáo. Index 0 là mạng chính, lỗi thì rớt xuống mạng kế tiếp. " +
                  "Chế độ Single chỉ dùng index 0.")]
         public List<MediationProvider> mediationPriority = new List<MediationProvider>
@@ -179,6 +183,18 @@ namespace GameUp.SDK
         [Header("AdMob")] public AdmobAdsSettings admob = new AdmobAdsSettings();
         [Header("AppLovin MAX")] public MaxAdsSettings max = new MaxAdsSettings();
         [Header("IronSource LevelPlay")] public IronSourceAdsSettings ironSource = new IronSourceAdsSettings();
+
+        /// <summary>AdMob chỉ phục vụ native, mọi format khác do mạng chính lo (xem <see cref="keepAdmobNative"/>).</summary>
+        public bool IsAdmobNativeOnly(IList<MediationProvider> installed) =>
+            keepAdmobNative && mediationMode == MediationMode.Single
+                            && MediationPriority.Resolve(mediationPriority, installed, mediationMode, true).Count > 1;
+
+        /// <summary>Ad unit AdMob được phép tải: đủ bộ, hoặc chỉ native khi <see cref="IsAdmobNativeOnly"/>.</summary>
+        public AdUnitConfigSet GetActiveAdmobUnits(IList<MediationProvider> installed)
+        {
+            if (!IsAdmobNativeOnly(installed)) return admob.units;
+            return new AdUnitConfigSet { nativeAd = admob.units.nativeAd, nativeOverlay = admob.units.nativeOverlay };
+        }
 
         private static GameUpAdsConfig _instance;
         private static bool _lookedUp;

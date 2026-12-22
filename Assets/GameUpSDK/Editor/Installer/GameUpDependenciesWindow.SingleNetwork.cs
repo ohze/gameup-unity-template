@@ -14,12 +14,12 @@ namespace GameUp.SDK.Installer
     {
         private const string AndroidResolveMenuPath = "Assets/External Dependency Manager/Android Resolver/Resolve";
 
-        /// <summary>MAX là mạng duy nhất phục vụ ad theo config và các SDK đang cài.</summary>
+        /// <summary>MAX là mạng duy nhất phục vụ ad theo config và các SDK đang cài (giữ AdMob cho native thì không tính).</summary>
         public static bool IsMaxOnly(GameUpAdsConfig config, IList<MediationProvider> installed)
         {
             if (config == null || config.mediationMode != MediationMode.Single) return false;
 
-            var active = MediationPriority.Resolve(config.mediationPriority, installed, MediationMode.Single);
+            var active = MediationPriority.Resolve(config.mediationPriority, installed, MediationMode.Single, config.keepAdmobNative);
             return active.Count == 1 && active[0] == MediationProvider.Max;
         }
 

@@ -69,6 +69,27 @@ namespace GameUp.SDK.Tests
         }
 
         [Test]
+        public void Single_KeepingAdmobNative_AddsAdmobAfterTheChosenNetwork()
+        {
+            var installed = new List<MediationProvider>
+                { MediationProvider.Admob, MediationProvider.Max, MediationProvider.IronSource };
+            var saved = new[] { MediationProvider.Max, MediationProvider.IronSource, MediationProvider.Admob };
+
+            var result = MediationPriority.Resolve(saved, installed, MediationMode.Single, true);
+
+            CollectionAssert.AreEqual(new[] { MediationProvider.Max, MediationProvider.Admob }, result);
+        }
+
+        [Test]
+        public void Single_KeepingAdmobNative_ChangesNothingWhenAdmobIsChosenOrNotInstalled()
+        {
+            CollectionAssert.AreEqual(new[] { MediationProvider.Admob },
+                MediationPriority.Resolve(AdmobAndMax, AdmobAndMax, MediationMode.Single, true));
+            CollectionAssert.AreEqual(new[] { MediationProvider.Max },
+                MediationPriority.Resolve(null, new List<MediationProvider> { MediationProvider.Max }, MediationMode.Single, true));
+        }
+
+        [Test]
         public void NewConfigAsset_DefaultsToWaterfall_SoExistingProjectsKeepTheirBehaviour()
         {
             var config = UnityEngine.ScriptableObject.CreateInstance<GameUpAdsConfig>();
