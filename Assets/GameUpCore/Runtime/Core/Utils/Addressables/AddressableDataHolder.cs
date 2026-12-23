@@ -63,8 +63,6 @@ namespace GameUp.Core
                 return;
             }
 
-            CoroutineRunner.RunCoroutineWithoutReturn(IEWaitInitialize());
-
             foreach (var info in dataReferenceInfos)
             {
                 if (info == null) continue;
@@ -91,6 +89,11 @@ namespace GameUp.Core
                     typeName,
                     () => _pendingLoads = Mathf.Max(0, _pendingLoads - 1));
             }
+
+            // Chỉ chạy coroutine chờ sau khi đã đếm đủ lượt nạp: StartCoroutine chạy tới yield đầu và
+            // WaitUntil xét điều kiện ngay lúc đó — khởi động trước vòng lặp thì nó thấy _pendingLoads
+            // còn 0, bật Initialized khi data chưa nạp xong và GetData trả null cho SO nạp chậm.
+            CoroutineRunner.RunCoroutineWithoutReturn(IEWaitInitialize());
         }
 
         private IEnumerator IEWaitInitialize()
