@@ -55,6 +55,7 @@ Tất cả thay đổi đáng chú ý của **GameUp SDK** (`com.ohze.gameup.sdk
 
 ### Fixed
 
+- **`AdCappingManager` sinh rác bộ nhớ mỗi frame**: `Update` tạo một `List` mới để duyệt key của bộ đếm capping ở mọi frame suốt phiên chơi (~76 B/frame, gây GC định kỳ trong gameplay). Nay dùng lại một list đệm; `ResetCapping` đặt thẳng theo key thay vì chép cả danh sách. Hành vi capping không đổi.
 - **Bật "Giữ AdMob cho quảng cáo native" thì `ShowBanner` / `HideBanner` văng `ArgumentNullException`**: AdMob lúc đó không có ID banner (null) mà vẫn bị hỏi trạng thái. Cùng lỗi này làm bảng `AdsExample` không hiện trạng thái native.
 - **Mất quảng cáo khi đổi scene lúc ads đang chờ tải**: `TimerHelper` bị huỷ cùng scene nên các lệnh hẹn giờ đang chờ mất theo — preload rải chậm sau init (rewarded, banner), load lại sau khi no-fill, và chờ reward tới muộn (người chơi không nhận được cả `onSuccess` lẫn `onFail`). Hay gặp khi scene loading chuyển đi ngay sau khi ads init. Giờ `TimerHelper` sống xuyên scene.
 - Installer nhận sai thư mục adapter AdMob của **Meta** (`Mediation/Meta` → `Mediation/MetaAudienceNetwork`) và **i-mobile** (`iMobile` → `IMobile`): trước đây luôn coi là chưa cài nên không cập nhật, không dọn bản cũ và "Gỡ adapter AdMob" bỏ sót.

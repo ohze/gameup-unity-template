@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using GameUp.Core;
 using UnityEngine;
@@ -9,6 +8,10 @@ namespace GameUp.SDK
     {
         private readonly Dictionary<AdUnitType, float> _cappingLimits = new Dictionary<AdUnitType, float>();
         private readonly Dictionary<AdUnitType, float> _currentTimers = new Dictionary<AdUnitType, float>();
+
+        // Đệm key dùng lại mỗi frame: không ghi được vào Dictionary trong lúc đang duyệt nó, mà tạo
+        // List mới mỗi frame thì sinh rác liên tục suốt cả phiên chơi.
+        private readonly List<AdUnitType> _timerKeys = new List<AdUnitType>();
         
         private int _pauseRequests = 0;
 
@@ -25,10 +28,11 @@ namespace GameUp.SDK
             if (_pauseRequests > 0) return;
 
             float dt = Time.unscaledDeltaTime;
-            var keys = new List<AdUnitType>(_currentTimers.Keys);
-            foreach (var key in keys)
+            _timerKeys.Clear();
+            _timerKeys.AddRange(_currentTimers.Keys);
+            for (int i = 0; i < _timerKeys.Count; i++)
             {
-                _currentTimers[key] += dt;
+                _currentTimers[_timerKeys[i]] += dt;
             }
         }
         
@@ -48,13 +52,9 @@ namespace GameUp.SDK
 
         public void ResetCapping(AdUnitType adUnitType)
         {
-            var keys = new List<AdUnitType>(_currentTimers.Keys);
-            foreach (var key in keys)
+            if (_currentTimers.ContainsKey(adUnitType))
             {
-                if (key == adUnitType)
-                {
-                    _currentTimers[key] = 0;
-                }
+                _currentTimers[adUnitType] = 0;
             }
         }
 
